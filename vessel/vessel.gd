@@ -39,7 +39,10 @@ const DEFAULT_PROFILE := {
 	"heave_damping": 900.0,
 	"yaw_damping": 1.6,
 	"yaw_damping_per_ms": 0.55,
-	"roll_pitch_damping": 1.2,
+	"pitch_damping": 1.2,
+	## Rolling is damped harder: the flat bottom and chines of a real hull
+	## resist it strongly, so a boat landing off a wave askew settles back.
+	"roll_damping": 2.6,
 	"reverse_thrust_factor": 0.4,
 	"thrust_height_assist": 0.75,
 	"throttle_rate": 1.1,
@@ -48,6 +51,11 @@ const DEFAULT_PROFILE := {
 	"windage": 0.9,
 	## Most lift the water can give, in boat weights (see the buoyancy loop).
 	"max_lift_ratio": 2.0,
+	## How fast (m/s) a rising wave face can carry the hull up with it. Any
+	## faster and a boat at speed is launched off every crest.
+	"max_wave_lift_rate": 2.0,
+	## Share of the water's roll and pitch damping that still acts in the air.
+	"air_rotation_damping": 0.35,
 	## How readily water pours in over a submerged gunwale.
 	"ingress_rate": 1.7,
 	## Mooring lines: spring (per kg of boat) and damping, and slack in metres.
@@ -107,6 +115,8 @@ var _water_payload := [0.0, Vector3.ZERO]
 var engine_flood := 0.0
 var hydrolocked := false
 var _head_wet := false
+## How long the engines' air intakes have been under, without a break.
+var _wet_time := 0.0
 var _misfire := 0.0
 var _flood_rng := RandomNumberGenerator.new()
 const FLOOD_RATE_RUNNING := 0.4   # per second under water, engine running
@@ -389,15 +399,26 @@ func _physics_process(delta: float) -> void:
 		# Push at the centre of the submerged part of the column.
 		var at := Vector3(p.x, p.y - hh + hh * frac, p.z)
 		var v_point := linear_velocity + angular_velocity.cross(at - com_world)
-		var damping: float = -profile["heave_damping"] * (col["area"] as float) * frac * (v_point.y - clampf(surface_rate, -4.0, 4.0))
+		var damping: float = -profile["heave_damping"] * (col["area"] as float) * frac * (v_point.y - clampf(surface_rate, -profile["max_wave_lift_rate"], profile["max_wave_lift_rate"]))
 		# Never more than the column's own buoyancy, so a steep wave lifts the
 		# hull but cannot throw it into the air.
 		damping = clampf(damping, -lift, lift)
 		pushes.append([lift, damping, at])
+	# The cap covers the heave damping as well as the lift: a hull slamming
+	# into a wave face at speed would otherwise get both, several times its
+	# weight, and be thrown into the air nose first.
 	var cap: float = profile["max_lift_ratio"] * mass * GRAVITY
 	var lift_scale := minf(1.0, cap / maxf(total_buoyancy, 0.001))
+	var total_up := 0.0
 	for push: Array in pushes:
-		apply_force(Vector3.UP * ((push[0] as float) * lift_scale + (push[1] as float)), (push[2] as Vector3) - global_position)
+		push[0] = (push[0] as float) * lift_scale + (push[1] as float)
+		total_up += maxf(push[0], 0.0)
+	var up_scale := minf(1.0, cap / maxf(total_up, 0.001))
+	for push: Array in pushes:
+		var up: float = push[0]
+		if up > 0.0:
+			up *= up_scale
+		apply_force(Vector3.UP * up, (push[2] as Vector3) - global_position)
 
 	submerged_ratio = total_buoyancy / (mass * GRAVITY)
 	var wet := clampf(submerged_ratio, 0.0, 1.0)
@@ -423,10 +444,12 @@ func _physics_process(delta: float) -> void:
 	# by the boat's own inertia so it behaves the same for any size of boat.
 	var w_local := xf.basis.inverse() * angular_velocity
 	var damp := Vector3(
-		-profile["roll_pitch_damping"] * inertia.x * w_local.x,
+		-profile["pitch_damping"] * inertia.x * w_local.x,
 		-(profile["yaw_damping"] + profile["yaw_damping_per_ms"] * absf(v_local.z)) * inertia.y * w_local.y,
-		-profile["roll_pitch_damping"] * inertia.z * w_local.z)
-	apply_torque(xf.basis * damp * wet)
+		-profile["roll_damping"] * inertia.z * w_local.z)
+	# A little even in the air, so a boat that leaves a wave does not keep
+	# tumbling: it lands roughly the way it took off.
+	apply_torque(xf.basis * damp * maxf(wet, profile["air_rotation_damping"]))
 
 	_apply_wind(xf)
 	_update_flood(_powerhead_under(xf), delta)
@@ -492,6 +515,10 @@ func _apply_thrust(xf: Transform3D, delta: float) -> void:
 		# Full grip 25 cm under the surface, none at the surface.
 		var depth := Waves.height_at(prop.x, prop.z) - prop.y
 		var grip := clampf((depth + 0.02) / 0.27, 0.0, 1.0)
+		# With the bow far up (off a wave, or landing stern first) the
+		# propeller sucks down air and the push, nearly straight up by then,
+		# would only stand the boat on its tail.
+		grip *= 1.0 - smoothstep(0.35, 0.7, absf((xf.basis * Vector3.FORWARD).y))
 		grip_sum += grip
 		var dir: Vector3 = Basis(Vector3.UP, steer * (e["steer"] as float)) * (e["forward"] as Vector3)
 		var power: float = throttle if throttle >= 0.0 else throttle * profile["reverse_thrust_factor"]
@@ -511,7 +538,15 @@ func _apply_thrust(xf: Transform3D, delta: float) -> void:
 		# of a centreline motor would slew the boat round every time it sped up.
 		# (Twin motors keep their spacing, so they can still steer by thrust.)
 		local_at.x += center_of_mass.x - _hull_center_x
-		apply_force(xf.basis * dir * (e["thrust"] as float) * power * grip * load, xf * local_at - global_position)
+		var push: Vector3 = dir * (e["thrust"] as float) * power * grip * load
+		# The steering part of the push swings the stern round; applied low on
+		# the leg it would also heel a fast boat hard over in every turn, so
+		# it acts at the height of the centre of mass.
+		var along: Vector3 = (e["forward"] as Vector3) * push.dot(e["forward"] as Vector3)
+		var side_at := local_at
+		side_at.y = center_of_mass.y
+		apply_force(xf.basis * along, xf * local_at - global_position)
+		apply_force(xf.basis * (push - along), xf * side_at - global_position)
 	prop_grip = grip_sum / maxf(stats["engines"].size(), 1)
 	if fuel_l <= 0.0:
 		set_engine_running(false)
@@ -536,9 +571,12 @@ func _update_flood(depth: float, delta: float) -> void:
 	if stats["engines"].is_empty():
 		return
 	var before := engine_flood
+	_wet_time = _wet_time + delta if wet else 0.0
 	if wet:
 		# A splash over the cowling lets in a little; a dunk lets in a lot.
-		var soak := clampf(depth / 0.15, 0.2, 1.0)
+		# The cowling sheds a quick dip (the stern dropping off a wave): it
+		# is staying under that floods an engine.
+		var soak := clampf(depth / 0.15, 0.2, 1.0) * lerpf(0.15, 1.0, smoothstep(0.0, 1.0, _wet_time))
 		engine_flood = minf(engine_flood + (FLOOD_RATE_RUNNING if engine_running else FLOOD_RATE_OFF) * soak * delta, 1.0)
 	elif not hydrolocked:
 		engine_flood = maxf(engine_flood - (CLEAR_RATE_RUNNING if engine_running else CLEAR_RATE_OFF) * delta, 0.0)

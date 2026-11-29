@@ -24,6 +24,8 @@ const GROUND_DECEL := 28.0
 const AIR_ACCEL := 4.0
 ## Letting go of jump early cuts the climb short (a hop rather than a leap),
 ## and falling pulls a little harder than rising, so jumps feel weighty.
+## How far over (the up axis's height) a boat goes before it throws you off.
+const THROWN_OFF_UP := 0.15
 const JUMP_RELEASE_CUT := 0.5
 const FALL_GRAVITY_SCALE := 1.3
 const TERMINAL_SPEED := 40.0
@@ -170,6 +172,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	match state:
 		State.ON_FOOT:
+			_check_thrown_off()
 			_walk(delta)
 			_update_focus()
 			_update_payload()
@@ -180,6 +183,7 @@ func _physics_process(delta: float) -> void:
 		State.AT_HELM:
 			_drive()
 			_update_helm_prompt()
+			_check_thrown_off()
 	if state != State.AT_HELM and Input.is_action_pressed(&"bail"):
 		_bail(delta)
 
@@ -383,6 +387,27 @@ func rescue() -> void:
 	swim_time = 0.0
 	_set_riding(null)
 	EventBus.notify.emit("A passing fisherman pulls you out and drops you back at your dock.")
+
+
+## A boat rolling right over throws you clear, into the water beside it,
+## rather than leaving you standing upright inside the upturned hull.
+func _check_thrown_off() -> void:
+	var boat := current_boat()
+	if boat == null or boat.global_basis.y.y > THROWN_OFF_UP:
+		return
+	var side := boat.global_basis.x
+	side.y = 0.0
+	# Out to the low side, the way the boat is going over.
+	var low := -signf(boat.global_basis.x.y) if absf(boat.global_basis.x.y) > 0.05 else 1.0
+	var away := side.normalized() * low if side.length() > 0.01 else Vector3.RIGHT
+	if state == State.AT_HELM:
+		leave_helm()
+	_clear_payload()
+	_set_riding(null)
+	var reach: float = boat.get(&"stats")["beam"] * 0.5 + 0.8
+	global_position = boat.global_position + away * reach + Vector3.UP * 0.4
+	velocity = _point_velocity(boat, boat.global_position) * 0.5 + away * 2.0 + Vector3.UP * 2.0
+	EventBus.notify.emit("The boat goes over and throws you clear! Swim back and press E beside it to right it.")
 
 
 func _check_water() -> void:
