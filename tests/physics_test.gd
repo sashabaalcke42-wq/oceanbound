@@ -144,8 +144,8 @@ func _physics_process(_delta: float) -> void:
 				_check(moved.length() < 1.0, "mooring lines hold the boat")
 				Waves.wind_speed = 5.0
 				boat.set(&"moored", false)
-				# Overload it and take it into a rough sea.
-				boat.call(&"set_payload", &"cargo", 900.0, boat.get(&"stats")["center_of_mass"])
+				# Overload it (about 20 cm of freeboard left) and take it into a rough sea.
+				boat.call(&"set_payload", &"cargo", 1700.0, boat.get(&"stats")["center_of_mass"])
 				_next()
 		8:
 			Waves.amplitude_scale = minf(t / 4.0, 1.0) * 2.0
