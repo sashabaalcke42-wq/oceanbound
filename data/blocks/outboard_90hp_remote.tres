@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"outboard_90hp_remote"
+display_name = "90 hp remote outboard"
+description = "A big, heavy outboard for a long hull, steered from a helm seat with a wheel. Thirsty: bring plenty of fuel."
+category = 1
+size = Vector3i(1, 4, 1)
+anchor = Vector3i(0, 3, 0)
+mass_kg = 145.0
+price = 9600
+default_color = Color(0.12, 0.13, 0.15, 1)
+thrust_n = 10500.0
+prop_pitch_speed_ms = 24.0
+steer_angle_deg = 30.0
+fuel_burn_lph = 32.0

@@ -113,6 +113,32 @@ func _ready() -> void:
 	var before := ed.design.blocks.size()
 	_check(ed.load_design(big) != "" and ed.design.blocks.size() == before, "loading a design you lack blocks for is refused")
 
+	# The public dry dock takes bigger boats than the personal dock.
+	var launch := DevDesigns.cabin_launch()
+	_check(GameState.design_fits(launch, &"dry_dock"), "the cabin launch fits the dry dock")
+	_check(not GameState.design_fits(launch, &"personal_dock"), "the cabin launch is too big for your own dock")
+	_check(GameState.design_fits(StarterKit.blueprint(), &"personal_dock"), "the starter tinny fits your own dock")
+	var la := VesselBuilder.analyse(launch)
+	_check((la["problems"] as Array).is_empty(), "the cabin launch has no problems %s" % [la["problems"]])
+	_check((la["warnings"] as Array).is_empty(), "the cabin launch has no warnings %s" % [la["warnings"]])
+	_check(la["stats"]["fuel_capacity"] >= 60.0, "the big tank holds 60 L")
+	_check(la["estimates"]["top_speed_kn"] > 15.0, "the 90 hp launch is quick (%.0f kn)" % la["estimates"]["top_speed_kn"])
+	var dd: Dictionary = GameState.FACILITIES[&"dry_dock"]
+	Inventory.add(&"hull_aluminium")
+	var big_ed := DesignEditor.new(VesselDesign.new(), dd["min"], dd["max"])
+	_check(big_ed.place(&"hull_aluminium", Vector3i(5, 0, 14), 0) == "", "the dry dock lets you build out to 3 m wide and 8 m long")
+	_check(ed.placement_problem(&"hull_aluminium", Vector3i(5, 0, 14), 0) != "", "your own dock does not")
+	big_ed.clear_all()
+	var market: Resource = load("res://data/shops/marine_supplies.tres")
+	for id in [&"outboard_40hp_remote", &"outboard_90hp_remote", &"fuel_tank_60l", &"cabin_panel", &"cabin_window"]:
+		_check(BlockLibrary.get_block(id) != null, "%s is a block" % id)
+		_check(str(market.get(&"stock")).contains(String(id)), "the marine shop sells %s" % id)
+	# Bigger motors draw their air higher up, under a bigger cowling.
+	var e15: Dictionary = VesselBuilder.compute_stats(remote)["engines"][0]
+	var e90: Dictionary = la["stats"]["engines"][0]
+	_check((e90["intake"] as Vector3).y - (e90["head"] as Vector3).y > (e15["intake"] as Vector3).y - (e15["head"] as Vector3).y,
+			"the 90 hp's air intake sits higher on its bigger cowling")
+
 	# Grid raycast: straight down onto a block hits its top face.
 	var occ := {Vector3i(1, 0, 2): 0}
 	var hit := GridRaycast.cast(Vector3(1.2, 6.0, 2.1), Vector3.DOWN, occ)
@@ -138,6 +164,33 @@ func _ready() -> void:
 	_check(ws.get(&"selected_block") == &"hull_aluminium_wedge", "step 2 selects the angled hull block")
 	_check(ws.call(&"current_rot") == StarterKit.blueprint().blocks.filter(
 			func(e): return e["id"] == &"hull_aluminium_wedge")[0]["rot"], "step 2 pre-rotates the block to match")
+
+	ws.queue_free()
+
+	# The dry dock's guide: read-only steps move on with Next, building ones by themselves.
+	GameState.dry_dock_tutorial_done = false
+	var dws: Node3D = preload("res://vessel/editor/workshop.gd").new()
+	add_child(dws)
+	dws.call(&"open", VesselDesign.new(), GameState.FACILITIES[&"dry_dock"], false, DryDockGuide.steps(), &"dry_dock_tutorial_done")
+	_check((dws.call(&"tutorial_text") as String).begins_with("Step 1 of 5: Welcome"), "the dry dock guide starts with a welcome")
+	_check(dws.call(&"tutorial_wants_next"), "the welcome step has a Next button")
+	dws.call(&"next_tutorial_step")
+	_check((dws.call(&"tutorial_text") as String).contains("Make her bigger"), "Next moves on to building bigger")
+	_check(not dws.call(&"tutorial_wants_next"), "the building step waits for you to build")
+	var dwed: DesignEditor = dws.get(&"editor")
+	var long_row: Array[Vector3i] = []
+	for z in range(-12, 13):
+		long_row.append(Vector3i(0, 0, z))
+	for i in long_row.size():
+		Inventory.add(&"hull_aluminium")
+	dwed.place_many(&"hull_aluminium", long_row, 0)
+	_check((dws.call(&"tutorial_text") as String).contains("Power and fuel"), "a hull too long for your own dock moves the guide on")
+	dws.call(&"next_tutorial_step")
+	dws.call(&"next_tutorial_step")
+	_check((dws.call(&"tutorial_text") as String).contains("Launch from here"), "the guide ends on launching")
+	dws.call(&"skip_tutorial")
+	_check(GameState.dry_dock_tutorial_done and dws.call(&"tutorial_text") == "", "skipping the guide remembers it")
+	dws.queue_free()
 
 	print("%d failure(s)" % _failures.size())
 	get_tree().quit(1 if not _failures.is_empty() else 0)

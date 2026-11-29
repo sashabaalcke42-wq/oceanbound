@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cabin_panel"
+display_name = "Cabin panel"
+description = "A light fibreglass panel for cabin walls, roofs and decks. It does not float the boat: hull blocks do that."
+mass_kg = 0.8
+price = 18
+default_color = Color(0.94, 0.94, 0.92, 1)

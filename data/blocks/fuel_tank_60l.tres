@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fuel_tank_60l"
+display_name = "60 L fuel tank"
+description = "An underfloor tank for longer trips and thirstier motors. Two cells wide and two long."
+category = 2
+size = Vector3i(2, 1, 2)
+mass_kg = 16.0
+price = 260
+default_color = Color(0.62, 0.64, 0.66, 1)
+fuel_capacity_l = 60.0

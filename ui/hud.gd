@@ -200,14 +200,16 @@ func _update_compass() -> void:
 		l.modulate = Color(1.0, 0.82, 0.3) if gold else (Color(0.6, 0.95, 1.0) if ids[i] == &"town_quay" else Color(1, 1, 1, 0.85))
 		_place_on_compass(l, bearing_of(flat), heading, 20.0)
 		l.set_meta(&"name", "%s  %d m" % [Locations.name_of(ids[i]), roundi(d)])
-		# Nearer the middle of the bar, and the job's target, get the name.
+		# The job's target gets its name first, then Harbour Town (the dry
+		# dock and other places nearby would otherwise crowd it out), then
+		# whatever is nearest the middle of the bar.
 		var rel: float = absf(wrapf(bearing_of(flat) - heading, -180.0, 180.0))
-		l.set_meta(&"priority", rel - (1000.0 if gold else 0.0))
+		l.set_meta(&"priority", rel - (1000.0 if gold else 0.0) - (500.0 if ids[i] == &"town_quay" else 0.0))
 	_name_marks()
 
 
 ## Every place gets a small marker on the bar; names go in one row under
-## it, best first (the job's target, then whatever is nearest the middle),
+## it, best first (the job's target, Harbour Town, then whatever is nearest the middle),
 ## and a name that would overlap one already shown is left off.
 func _name_marks() -> void:
 	var shown := _compass_marks.filter(func(l: Label): return l.visible)

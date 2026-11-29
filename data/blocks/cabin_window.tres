@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cabin_window"
+display_name = "Cabin window"
+description = "A framed window for a cabin or windscreen. The glass faces front and back: turn it with R."
+mass_kg = 1.0
+price = 35
+default_color = Color(0.94, 0.94, 0.92, 1)

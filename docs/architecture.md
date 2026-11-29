@@ -26,7 +26,7 @@ what is in the code.
 | `Economy` | `systems/economy.gd` | Money (`earn`, `spend`, each with a reason) and fish market prices. |
 | `Locations` | `systems/locations.gd` | Named places (docks, jetties, the town quay) that jobs and the HUD point at. |
 | `Jobs` | `systems/jobs.gd` | The job board, the active job, objectives, deadlines and payouts. |
-| `GameState` | `systems/game_state.gd` | The player's boat design, facility build limits, tutorial flag. |
+| `GameState` | `systems/game_state.gd` | The player's boat design, facility build limits and fees, tutorial flags. |
 
 ## Decisions
 
@@ -66,7 +66,11 @@ what is in the code.
    input; `workshop_ui.gd` is the panels.
 9. **Build size depends on the facility.** `GameState.FACILITIES` holds each
    facility's grid limits. The personal dock allows 9 x 8 x 19 cells (about
-   2.25 m x 2 m x 4.75 m); the public dry dock and shipyards will add larger ones.
+   2.25 m x 2 m x 4.75 m). The public dry dock along the shore from Harbour
+   Town (`world/marina/dry_dock.gd`) allows 13 x 14 x 33 cells (3.25 m x 3.5 m x
+   8.25 m) for a fee each visit, and shows a short first-visit guide
+   (`DryDockGuide`). A boat too big for the personal dock can only be rebuilt
+   at the dry dock; shipyards will add larger limits later.
 10. **Jobs are data.** A job is a list of objectives, each "go to a place, and
     on arrival take or give some items". Deliveries, fish orders and later
     passengers or towing are new combinations, made by a small script in

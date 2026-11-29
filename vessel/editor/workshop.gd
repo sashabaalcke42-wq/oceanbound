@@ -48,6 +48,8 @@ var delete_mode := false
 var blueprint: VesselDesign
 var steps: Array[Dictionary] = []
 var step_index := -1
+## Which GameState flag finishing or skipping the tutorial sets.
+var _tutorial_flag := &"tutorial_done"
 
 var _camera: Camera3D
 var _cam_yaw := 0.8
@@ -74,9 +76,15 @@ var _orbiting := false
 
 
 ## Open the workshop on `design` (edited in place) at this node's transform.
-func open(design: VesselDesign, p_facility: Dictionary, with_tutorial: bool) -> void:
+## `guide` is a list of steps without a blueprint (see DryDockGuide), shown
+## instead of the first-boat tutorial; finishing it sets `guide_flag`.
+func open(design: VesselDesign, p_facility: Dictionary, with_tutorial: bool,
+		guide: Array[Dictionary] = [], guide_flag := &"") -> void:
 	facility = p_facility
 	editor = DesignEditor.new(design, facility["min"], facility["max"])
+	# Stand the camera back far enough to see the whole build space.
+	var span := Vector3(facility["max"] - facility["min"] + Vector3i.ONE) * CELL
+	_cam_dist = maxf(7.0, maxf(span.x, span.z) * 1.4)
 	editor.changed.connect(_on_design_changed)
 
 	_camera = Camera3D.new()
@@ -116,7 +124,12 @@ func open(design: VesselDesign, p_facility: Dictionary, with_tutorial: bool) -> 
 	add_child(_ghost_piece)
 	_build_grid()
 
-	if with_tutorial:
+	if not guide.is_empty():
+		steps = guide
+		_tutorial_flag = guide_flag
+		step_index = 0
+		_advance_tutorial()
+	elif with_tutorial:
 		blueprint = StarterKit.blueprint()
 		steps = StarterKit.tutorial_steps()
 		step_index = 0
@@ -178,7 +191,7 @@ func request_launch() -> void:
 func skip_tutorial() -> void:
 	step_index = -1
 	blueprint = null
-	GameState.tutorial_done = true
+	GameState.set(_tutorial_flag, true)
 	_outline.mesh = null
 	_ui.call(&"refresh")
 
@@ -188,8 +201,12 @@ func tutorial_text() -> String:
 	if step_index < 0:
 		return ""
 	if step_index >= steps.size():
+		if blueprint == null:
+			return "That's the dry dock. Press Launch when she's ready."
 		return "Your tinny is complete. Press Launch to put her in the water."
 	var s := steps[step_index]
+	if blueprint == null:
+		return "Step %d of %d: %s\n%s" % [step_index + 1, steps.size(), s["title"], s["hint"]]
 	var p := editor.blueprint_progress(blueprint, s["covers"])
 	return "Step %d of %d: %s  (%d / %d)\n%s" % [
 		step_index + 1, steps.size(), s["title"], p.x, p.y, s["hint"]]
@@ -249,7 +266,7 @@ func _on_mouse_button(e: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_WHEEL_UP:
 			_cam_dist = maxf(_cam_dist * 0.9, 2.0)
 		MOUSE_BUTTON_WHEEL_DOWN:
-			_cam_dist = minf(_cam_dist * 1.1, 25.0)
+			_cam_dist = minf(_cam_dist * 1.1, 30.0)
 
 
 func _on_key(e: InputEventKey) -> void:
@@ -425,10 +442,42 @@ func _on_design_changed() -> void:
 		_ui.call(&"refresh")
 
 
+## True when the current step is one the player reads and moves on from with
+## the Next button.
+func tutorial_wants_next() -> bool:
+	return blueprint == null and step_index >= 0 and step_index < steps.size() \
+			and not steps[step_index].has("done")
+
+
+func next_tutorial_step() -> void:
+	if not tutorial_wants_next():
+		return
+	step_index += 1
+	_advance_tutorial()
+	if _ui:
+		_ui.call(&"refresh")
+
+
+func _step_done(i: int) -> bool:
+	var s := steps[i]
+	if blueprint == null:
+		return s.has("done") and (s["done"] as Callable).call(editor)
+	var p := editor.blueprint_progress(blueprint, s["covers"])
+	return p.x >= p.y
+
+
 func _advance_tutorial() -> void:
+	if blueprint == null:
+		# A guide: steps done by building move on by themselves.
+		while step_index >= 0 and step_index < steps.size() and _step_done(step_index):
+			step_index += 1
+			if step_index < steps.size():
+				EventBus.notify.emit("Nice work. Next: " + steps[step_index]["title"].to_lower() + ".")
+		if step_index >= steps.size():
+			GameState.set(_tutorial_flag, true)
+		return
 	while step_index < steps.size():
-		var p := editor.blueprint_progress(blueprint, steps[step_index]["covers"])
-		if p.x < p.y:
+		if not _step_done(step_index):
 			break
 		step_index += 1
 		if step_index < steps.size():

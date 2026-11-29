@@ -10,11 +10,13 @@ var _delete_btn: Button
 var workshop: Node
 
 var _blocks_box: VBoxContainer
+var _blocks_scroll: ScrollContainer
 var _block_buttons := {}  # StringName -> Button
 var _swatches: Array[Button] = []
 var _stats: RichTextLabel
 var _tutorial: Label
 var _tutorial_panel: PanelContainer
+var _next_btn: Button
 var _name_edit: LineEdit
 var _load_popup: PopupMenu
 
@@ -27,7 +29,9 @@ func _ready() -> void:
 	_build_tutorial_panel()
 	_build_bottom_bar()
 	Inventory.changed.connect(func(_id, _c): refresh())
+	get_viewport().size_changed.connect(_fit_block_list)
 	refresh()
+	_fit_block_list()
 
 
 func refresh() -> void:
@@ -49,6 +53,7 @@ func refresh() -> void:
 	var t: String = workshop.call(&"tutorial_text")
 	_tutorial_panel.visible = t != ""
 	_tutorial.text = t
+	_next_btn.visible = workshop.call(&"tutorial_wants_next")
 	var design: VesselDesign = workshop.get(&"editor").design
 	if not _name_edit.has_focus():
 		_name_edit.text = design.design_name
@@ -82,13 +87,30 @@ func _refresh_stats() -> void:
 	_stats.text = "\n".join(lines)
 
 
+## Keeps the block list short enough that the colours and the bottom bar
+## stay on screen.
+func _fit_block_list() -> void:
+	if _blocks_scroll == null:
+		return
+	var screen_h := get_viewport_rect().size.y
+	var wanted := _blocks_box.get_combined_minimum_size().y
+	_blocks_scroll.custom_minimum_size.y = minf(wanted, maxf(160.0, screen_h - 330.0))
+
+
 func _build_left_panel() -> void:
 	var panel := _panel(Control.PRESET_TOP_LEFT, Vector2(300, 0))
 	var box := VBoxContainer.new()
 	panel.add_child(box)
 	box.add_child(_title("Blocks"))
+	# The list scrolls once there are more parts than fit on screen.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(276, 0)
+	box.add_child(scroll)
 	_blocks_box = VBoxContainer.new()
-	box.add_child(_blocks_box)
+	_blocks_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_blocks_box)
+	_blocks_scroll = scroll
 	var group := ButtonGroup.new()
 	var defs := BlockLibrary.all_blocks()
 	defs.sort_custom(func(a: BlockDef, b: BlockDef): return [a.category, a.display_name] < [b.category, b.display_name])
@@ -140,11 +162,17 @@ func _build_tutorial_panel() -> void:
 	_tutorial.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tutorial.custom_minimum_size = Vector2(540, 0)
 	box.add_child(_tutorial)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	box.add_child(row)
+	_next_btn = Button.new()
+	_next_btn.text = "Next"
+	_next_btn.pressed.connect(func(): workshop.call(&"next_tutorial_step"))
+	row.add_child(_next_btn)
 	var skip := Button.new()
 	skip.text = "Skip the tutorial"
-	skip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	skip.pressed.connect(func(): workshop.call(&"skip_tutorial"))
-	box.add_child(skip)
+	row.add_child(skip)
 
 
 func _build_bottom_bar() -> void:
