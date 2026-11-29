@@ -134,7 +134,7 @@ func boat_home() -> void:
 	if player and player.get(&"riding") == boat or player and player.get(&"state") == 1:
 		_teleport(&"home_dock")
 	var at := (world.get(&"dock").get(&"berth") as Marker3D).global_transform
-	at.origin.y = VesselBuilder.float_height(boat.get(&"stats"))
+	at.origin.y = Waves.height_at(at.origin.x, at.origin.z) + VesselBuilder.float_height(boat.get(&"stats"))
 	boat.global_transform = at
 	_stop(boat)
 	boat.call(&"moor_here")

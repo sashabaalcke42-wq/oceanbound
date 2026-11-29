@@ -116,7 +116,7 @@ func load_game() -> void:
 	if GameState.player_design and b is Dictionary:
 		_spawn_player_boat(GameState.player_design)
 		if is_instance_valid(player_boat):
-			var at := Vector3(b["x"], VesselBuilder.float_height(player_boat.get(&"stats")), b["z"])
+			var at := Vector3(b["x"], Waves.height_at(b["x"], b["z"]) + VesselBuilder.float_height(player_boat.get(&"stats")), b["z"])
 			player_boat.global_transform = Transform3D(Basis(Vector3.UP, float(b["yaw"])), at)
 			player_boat.set(&"fuel_l", float(b.get("fuel_l", 0.0)))
 			player_boat.set(&"water_l", float(b.get("water_l", 0.0)))
@@ -274,6 +274,8 @@ func _spawn_player_boat(design: VesselDesign) -> void:
 	add_child(player_boat)
 	player_boat.add_to_group(&"player_boat")
 	var at := (dock.get(&"berth") as Marker3D).global_transform
-	at.origin.y = VesselBuilder.float_height(player_boat.get(&"stats"))
+	# On the water as it is right now, not where calm water would be, so the
+	# boat does not drop in from a crest or get buried by one.
+	at.origin.y = Waves.height_at(at.origin.x, at.origin.z) + VesselBuilder.float_height(player_boat.get(&"stats"))
 	player_boat.global_transform = at
 	player_boat.call(&"moor_here")
