@@ -18,12 +18,16 @@ const MOVE_LIMIT := 2.5
 const BOAT_SPEED_LIMIT := 1.2
 const ROD := &"rod_basic"
 const BAIT := &"bait_pack"
+## Each rod holder on the boat shortens the wait for a bite, up to three.
+const ROD_HOLDER_FACTOR := 0.15
+const MAX_ROD_HOLDERS := 3
 
 var state := State.IDLE
 var timer := 0.0
 var cast_point := Vector3.ZERO
 var depth := 0.0
 var using_bait := false
+var _bait_tank := false
 var rng := RandomNumberGenerator.new()
 
 var _player: Node3D
@@ -136,7 +140,7 @@ func cast() -> bool:
 	if Inventory.count(ROD) == 0:
 		EventBus.notify.emit("You need a fishing rod. The general store in town sells them.")
 		return false
-	var boat = _player.get(&"vessel") if pstate == 1 else null
+	var boat: Variant = _player.call(&"current_boat")
 	if boat and absf(boat.get(&"speed_ms")) > BOAT_SPEED_LIMIT:
 		EventBus.notify.emit("Slow down to fish.")
 		return false
@@ -151,6 +155,12 @@ func cast() -> bool:
 		return false
 	using_bait = Inventory.count(BAIT) > 0
 	timer = rng.randf_range(WAIT_MIN, WAIT_MAX) * (BAIT_FACTOR if using_bait else 1.0)
+	# Fishing from a boat: rod holders set extra lines, and a live bait tank
+	# keeps the bait going.
+	var st: Dictionary = boat.get(&"stats") if boat else {}
+	var holders: int = mini(st.get("rod_holders", 0), MAX_ROD_HOLDERS)
+	timer *= 1.0 - ROD_HOLDER_FACTOR * holders
+	_bait_tank = st.get("bait_tank", false)
 	_origin = _player.global_position
 	if pstate == 0:
 		_player.set(&"_body_yaw", atan2(-facing.x, -facing.z))  # turn to face the water
@@ -204,7 +214,7 @@ func land() -> StringName:
 	if state != State.BITE:
 		return &""
 	var fish := pick_fish(depth)
-	if using_bait:
+	if using_bait and not (_bait_tank and rng.randf() < 0.5):
 		Inventory.remove(BAIT)
 	if fish == &"":
 		_stop("Nothing on the hook.")

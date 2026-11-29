@@ -17,6 +17,7 @@ var _stats: RichTextLabel
 var _tutorial: Label
 var _tutorial_panel: PanelContainer
 var _next_btn: Button
+var _shop_hint: Label
 var _name_edit: LineEdit
 var _load_popup: PopupMenu
 
@@ -31,7 +32,6 @@ func _ready() -> void:
 	Inventory.changed.connect(func(_id, _c): refresh())
 	get_viewport().size_changed.connect(_fit_block_list)
 	refresh()
-	_fit_block_list()
 
 
 func refresh() -> void:
@@ -42,11 +42,20 @@ func refresh() -> void:
 		_build_btn.set_pressed_no_signal(not deleting)
 		_delete_btn.set_pressed_no_signal(deleting)
 		_delete_btn.add_theme_color_override(&"font_color", Color(1.0, 0.55, 0.5) if deleting else Color(0.85, 0.85, 0.85))
+	# Only parts you own, or have on the boat already, are listed.
+	var used := {}
+	for e in (workshop.get(&"editor").design as VesselDesign).blocks:
+		used[e["id"]] = true
+	var any_hidden := false
 	for id: StringName in _block_buttons:
 		var def := BlockLibrary.get_block(id)
 		var b: Button = _block_buttons[id]
 		b.text = "%s   x%d" % [def.display_name, Inventory.count(id)]
 		b.button_pressed = id == workshop.get(&"selected_block")
+		b.visible = Inventory.count(id) > 0 or used.has(id) or id == workshop.get(&"selected_block")
+		any_hidden = any_hidden or not b.visible
+	_shop_hint.visible = any_hidden
+	_fit_block_list()
 	for i in _swatches.size():
 		_swatches[i].text = "[x]" if i == workshop.get(&"color_index") else ""
 	_refresh_stats()
@@ -123,6 +132,11 @@ func _build_left_panel() -> void:
 		b.pressed.connect(func(): workshop.call(&"select_block", def.id))
 		_blocks_box.add_child(b)
 		_block_buttons[def.id] = b
+	_shop_hint = Label.new()
+	_shop_hint.text = "More parts at Marine Supplies in town."
+	_shop_hint.add_theme_font_size_override(&"font_size", 13)
+	_shop_hint.modulate = Color(1, 1, 1, 0.7)
+	box.add_child(_shop_hint)
 	box.add_child(_title("Colour (C)"))
 	var row := HBoxContainer.new()
 	box.add_child(row)

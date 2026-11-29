@@ -139,6 +139,41 @@ func _ready() -> void:
 	_check((e90["intake"] as Vector3).y - (e90["head"] as Vector3).y > (e15["intake"] as Vector3).y - (e15["head"] as Vector3).y,
 			"the 90 hp's air intake sits higher on its bigger cowling")
 
+	# The second parts pack: fishing gear, the anchor, lighter hulls and a 25 hp.
+	var gear := StarterKit.blueprint()
+	gear.add_block(&"rod_holder", Vector3i(-3, 2, 4))
+	gear.add_block(&"rod_holder", Vector3i(3, 2, 4))
+	gear.add_block(&"bait_tank", Vector3i(-2, 1, 0))
+	gear.add_block(&"anchor_winch", Vector3i(0, 1, -5))
+	gear.add_block(&"bilge_pump_large", Vector3i(2, 1, 0))
+	var gs: Dictionary = VesselBuilder.compute_stats(gear)
+	_check(gs["rod_holders"] == 2 and gs["bait_tank"] and gs["anchor_rode"] == 40.0, "fishing gear and the anchor show up in the boat's stats")
+	_check(is_equal_approx(gs["pump_lps"], VesselBuilder.compute_stats(StarterKit.blueprint())["pump_lps"] + 6000.0 / 3600.0), "the big bilge pump adds to the small one")
+	var ga := VesselBuilder.analyse(gear)
+	_check((ga["problems"] as Array).is_empty() and (ga["warnings"] as Array).is_empty(), "a tinny with the gear is fine %s %s" % [ga["problems"], ga["warnings"]])
+	var glass := StarterKit.blueprint()
+	for e in glass.blocks:
+		if e["id"] == &"hull_aluminium":
+			e["id"] = &"hull_fibreglass"
+		elif e["id"] == &"hull_aluminium_wedge":
+			e["id"] = &"hull_fibreglass_wedge"
+	var alu_a := VesselBuilder.analyse(StarterKit.blueprint())
+	var glass_a := VesselBuilder.analyse(glass)
+	_check(glass_a["stats"]["mass"] < alu_a["stats"]["mass"] and glass_a["estimates"]["top_speed_kn"] >= alu_a["estimates"]["top_speed_kn"],
+			"a fibreglass tinny is lighter and no slower")
+	var t25 := StarterKit.blueprint()
+	for e in t25.blocks:
+		if e["id"] == &"outboard_15hp":
+			e["id"] = &"outboard_25hp"
+	var a25 := VesselBuilder.analyse(t25)
+	_check((a25["problems"] as Array).is_empty() and (a25["warnings"] as Array).is_empty(), "the 25 hp fits the starter tinny %s %s" % [a25["problems"], a25["warnings"]])
+	_check(a25["estimates"]["top_speed_kn"] > alu_a["estimates"]["top_speed_kn"], "and makes it faster")
+	for id in [&"outboard_25hp", &"hull_fibreglass", &"hull_fibreglass_wedge", &"anchor_winch", &"rod_holder", &"bait_tank", &"bilge_pump_large", &"railing"]:
+		_check(BlockLibrary.get_block(id) != null and str(market.get(&"stock")).contains(String(id)), "%s is a block the marine shop sells" % id)
+		var one := VesselDesign.new()
+		one.add_block(id, Vector3i.ZERO)
+		_check(VesselBuilder.mesh_for(one).get_surface_count() > 0, "%s has a model" % id)
+
 	# Grid raycast: straight down onto a block hits its top face.
 	var occ := {Vector3i(1, 0, 2): 0}
 	var hit := GridRaycast.cast(Vector3(1.2, 6.0, 2.1), Vector3.DOWN, occ)
@@ -188,6 +223,14 @@ func _ready() -> void:
 	dws.call(&"next_tutorial_step")
 	dws.call(&"next_tutorial_step")
 	_check((dws.call(&"tutorial_text") as String).contains("Launch from here"), "the guide ends on launching")
+	var dui: Control = dws.get(&"_ui")
+	var buttons: Dictionary = dui.get(&"_block_buttons")
+	_check(Inventory.count(&"outboard_90hp_remote") == 0 and not (buttons[&"outboard_90hp_remote"] as Button).visible,
+			"parts you don't own are left off the block list")
+	_check((buttons[&"hull_aluminium"] as Button).visible, "parts you own are listed")
+	Inventory.add(&"railing")
+	_check((buttons[&"railing"] as Button).visible, "a part shows up as soon as you buy it")
+	Inventory.remove(&"railing")
 	dws.call(&"skip_tutorial")
 	_check(GameState.dry_dock_tutorial_done and dws.call(&"tutorial_text") == "", "skipping the guide remembers it")
 	dws.queue_free()

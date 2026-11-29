@@ -46,3 +46,9 @@ enum Category { STRUCTURE, PROPULSION, EQUIPMENT, DECORATION }
 @export var seats := 0
 ## A bilge pump: litres per hour it pumps out of the boat. Runs on its own.
 @export var pump_lph := 0.0
+## An anchor winch: how much chain it carries, so how deep it can anchor.
+@export var anchor_rode_m := 0.0
+## Fishing rod holders on this block. Each one aboard brings bites sooner.
+@export var rod_holders := 0
+## A live bait tank: bait is only used up half the time when fishing aboard.
+@export var bait_tank := false

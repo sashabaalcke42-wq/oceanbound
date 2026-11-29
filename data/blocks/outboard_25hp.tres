@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"outboard_25hp"
+display_name = "25 hp tiller outboard"
+description = "A step up from the 15 hp for a bigger tinny, still steered by hand from a seat beside it."
+category = 1
+size = Vector3i(1, 4, 1)
+anchor = Vector3i(0, 3, 0)
+mass_kg = 52.0
+price = 2600
+default_color = Color(0.15, 0.16, 0.18, 1)
+thrust_n = 3600.0
+prop_pitch_speed_ms = 17.0
+steer_angle_deg = 32.0
+fuel_burn_lph = 8.5
+tiller = true

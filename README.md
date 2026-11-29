@@ -27,6 +27,7 @@ See `docs/` for architecture notes and decisions.
 | X | | Cut the throttle |
 | F | Fish (cast, strike, reel in) | Fish, when stopped |
 | B (hold) | Bail water out of the boat you are in | Bail |
+| Q | Aboard: drop or raise the anchor (needs an anchor winch) | Drop or raise the anchor |
 | V | First or third person | First or third person |
 | M | Full map | Full map |
 | F11 | Fullscreen on or off | Fullscreen on or off |
@@ -82,8 +83,23 @@ outline showing where the blocks go.
 | Esc | Close the workshop |
 
 The panel on the right shows the boat's weight, draft, freeboard and
-estimated top speed, and anything that would stop it launching. Designs can
-be saved and loaded; loading needs enough blocks in your inventory.
+estimated top speed, and anything that would stop it launching. The block
+list only shows parts you own or already have on the boat; buy more at Marine
+Supplies. Designs can be saved and loaded; loading needs enough blocks in
+your inventory.
+
+**Bigger boats.** Your own dock takes boats up to 2.25 m x 4.75 m. The
+**public dry dock** along the shore from Harbour Town takes them up to
+3.25 m x 8.25 m, with room for a wheelhouse, for $120 a visit. A short guide
+shows you round the first time.
+
+**Parts at Marine Supplies** include aluminium and lighter fibreglass hull
+blocks, 15 and 25 hp tiller outboards, 15, 40 and 90 hp remote outboards
+(steered from a helm seat with a wheel), 12 L and 60 L fuel tanks, bilge
+pumps, cabin panels and windows, railings that stop you falling overboard,
+an anchor winch (press **Q** aboard to anchor out at sea), rod holders (each
+one, up to three, brings bites about 15% sooner when you fish from the boat)
+and a live bait tank (bait only gets used up half the time).
 
 ## Making a living
 

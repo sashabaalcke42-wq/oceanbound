@@ -17,6 +17,7 @@ const BINDINGS := {
 	"fish": [KEY_F],
 	"view_toggle": [KEY_V],
 	"bail": [KEY_B],
+	"anchor": [KEY_Q],
 	"map_toggle": [KEY_M],
 	"fullscreen_toggle": [KEY_F11],
 	"cheat_menu": [KEY_F1],
