@@ -31,6 +31,7 @@ func _ready() -> void:
 		_cast, _bite, _land,
 		_market,
 		_fuel,
+		_boat_gear,
 		_other_screens,
 		_done,
 	]
@@ -227,6 +228,47 @@ func _fuel() -> void:
 	boat.set(&"fuel_l", 0.0)
 	_check(is_equal_approx(pump.refuel(), 1.5) and Economy.balance == 0, "buys what the money allows")
 	_check(pump.refuel() == 0.0, "nothing more with no money")
+
+
+## Fishing gear on the boat, and the anchor, with the boat from _fuel.
+func _boat_gear() -> void:
+	var boat: RigidBody3D = main.get(&"player_boat")
+	player.call(&"take_helm", boat)
+	await get_tree().physics_frame
+	Inventory.add(&"bait_pack", 40)
+	var st: Dictionary = boat.get(&"stats")
+	fishing.rng.seed = 11
+	_check(fishing.cast(), "cast from the boat at its berth")
+	var plain: float = fishing.timer
+	fishing.press()  # reel in
+	st["rod_holders"] = 3
+	st["bait_tank"] = true
+	fishing.rng.seed = 11
+	fishing.cast()
+	_check(absf(fishing.timer - plain * 0.55) < 0.01, "three rod holders bring bites 45%% sooner (%.1f s, not %.1f s)" % [fishing.timer, plain])
+	var bait := Inventory.count(&"bait_pack")
+	for i in 20:
+		fishing.timer = 0.0
+		fishing.state = 2  # biting
+		fishing.using_bait = true
+		fishing.land()
+	var used := bait - Inventory.count(&"bait_pack")
+	_check(used > 3 and used < 17, "a live bait tank saves bait (used %d of 20)" % used)
+	st["rod_holders"] = 0
+	st["bait_tank"] = false
+
+	# The anchor: tied up at the berth already, then out at sea.
+	boat.set(&"moored", false)
+	_check((boat.call(&"toggle_anchor") as String).contains("no anchor"), "no anchor without an anchor winch")
+	st["anchor_rode"] = 40.0
+	_check((boat.call(&"toggle_anchor") as String).begins_with("Anchor down") and boat.get(&"anchored") and boat.get(&"moored"),
+			"the anchor winch drops the anchor")
+	player.call(&"leave_helm")
+	player.call(&"take_helm", boat)
+	_check(boat.get(&"moored"), "taking the helm leaves the anchor down")
+	_check((boat.call(&"toggle_anchor") as String).begins_with("Anchor up") and not boat.get(&"moored"), "and Q raises it")
+	st["anchor_rode"] = 0.0
+	player.call(&"leave_helm")
 
 
 func _other_screens() -> void:

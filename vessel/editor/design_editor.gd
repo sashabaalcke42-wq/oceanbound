@@ -196,7 +196,7 @@ func matches_blueprint_entry(bp: Dictionary) -> bool:
 	if e.is_empty() or e["id"] != bp["id"] or e["cell"] != bp["cell"]:
 		return false
 	var def := BlockLibrary.get_block(bp["id"])
-	if def.shape == BlockDef.Shape.WEDGE:
+	if def.shape != BlockDef.Shape.CUBE:
 		return e["rot"] == bp["rot"]
 	if def.size == Vector3i.ONE:
 		return true

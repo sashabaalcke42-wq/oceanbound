@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_fibreglass_long_corner_r"
+display_name = "Fibreglass hull, long corner (right)"
+description = "A corner stretched over two cells, to finish a long slope on the right. Turn it with R and T."
+shape = 2
+size = Vector3i(1, 1, 2)
+mirror = true
+mass_kg = 0.27
+price = 40
+default_color = Color(0.96, 0.96, 0.94, 1)
+buoyant = true

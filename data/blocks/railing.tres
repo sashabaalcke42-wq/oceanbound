@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"railing"
+display_name = "Railing"
+description = "A waist-high rail, three cells tall, to stop you falling overboard. Rails in a row join up; turn with R to run fore and aft."
+category = 3
+size = Vector3i(1, 3, 1)
+mass_kg = 1.2
+price = 14
+default_color = Color(0.8, 0.82, 0.85, 1)

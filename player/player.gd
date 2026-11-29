@@ -163,6 +163,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_focus.interact(self)
 	elif event.is_action_pressed(&"engine_toggle") and state == State.AT_HELM:
 		vessel.call(&"set_engine_running", not vessel.get(&"engine_running"))
+	elif event.is_action_pressed(&"anchor") and current_boat() != null:
+		EventBus.notify.emit(current_boat().call(&"toggle_anchor"))
 
 
 func _physics_process(delta: float) -> void:
@@ -208,7 +210,8 @@ func take_helm(v: RigidBody3D) -> void:
 	_update_camera_rig()
 	_set_focus(null)
 	EventBus.player_boarded.emit(vessel)
-	EventBus.notify.emit("R starts the engine. W and S set the throttle, A and D steer, X cuts the throttle. E gets up from the seat.")
+	var anchor_hint := " Q drops or raises the anchor." if v.get(&"stats").get("anchor_rode", 0.0) > 0.0 else ""
+	EventBus.notify.emit("R starts the engine. W and S set the throttle, A and D steer, X cuts the throttle. E gets up from the seat." + anchor_hint)
 
 
 ## At the helm beside a jetty and nearly stopped: tie up and step onto the

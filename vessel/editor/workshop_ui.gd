@@ -17,6 +17,7 @@ var _stats: RichTextLabel
 var _tutorial: Label
 var _tutorial_panel: PanelContainer
 var _next_btn: Button
+var _shop_hint: Label
 var _name_edit: LineEdit
 var _load_popup: PopupMenu
 
@@ -24,6 +25,7 @@ var _load_popup: PopupMenu
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiStyle.theme()
 	_build_left_panel()
 	_build_right_panel()
 	_build_tutorial_panel()
@@ -31,7 +33,6 @@ func _ready() -> void:
 	Inventory.changed.connect(func(_id, _c): refresh())
 	get_viewport().size_changed.connect(_fit_block_list)
 	refresh()
-	_fit_block_list()
 
 
 func refresh() -> void:
@@ -42,11 +43,24 @@ func refresh() -> void:
 		_build_btn.set_pressed_no_signal(not deleting)
 		_delete_btn.set_pressed_no_signal(deleting)
 		_delete_btn.add_theme_color_override(&"font_color", Color(1.0, 0.55, 0.5) if deleting else Color(0.85, 0.85, 0.85))
+	# Only parts you own, or have on the boat already, are listed.
+	var used := {}
+	for e in (workshop.get(&"editor").design as VesselDesign).blocks:
+		used[e["id"]] = true
+	var any_hidden := false
 	for id: StringName in _block_buttons:
 		var def := BlockLibrary.get_block(id)
 		var b: Button = _block_buttons[id]
 		b.text = "%s   x%d" % [def.display_name, Inventory.count(id)]
 		b.button_pressed = id == workshop.get(&"selected_block")
+		b.visible = Inventory.count(id) > 0 or used.has(id) or id == workshop.get(&"selected_block")
+		any_hidden = any_hidden or not b.visible
+	# A category heading shows only while something under it does.
+	for c in _blocks_box.get_children():
+		if c.has_meta(&"category"):
+			c.visible = _block_buttons.keys().any(func(id): return BlockLibrary.get_block(id).category == c.get_meta(&"category") and (_block_buttons[id] as Button).visible)
+	_shop_hint.visible = any_hidden
+	_fit_block_list()
 	for i in _swatches.size():
 		_swatches[i].text = "[x]" if i == workshop.get(&"color_index") else ""
 	_refresh_stats()
@@ -114,7 +128,13 @@ func _build_left_panel() -> void:
 	var group := ButtonGroup.new()
 	var defs := BlockLibrary.all_blocks()
 	defs.sort_custom(func(a: BlockDef, b: BlockDef): return [a.category, a.display_name] < [b.category, b.display_name])
+	var last_category := -1
 	for def in defs:
+		if def.category != last_category:
+			last_category = def.category
+			var h := UiStyle.label(["HULL & CABIN", "MOTORS", "FITTINGS", "DECK"][def.category], 12, UiStyle.GOLD)
+			h.set_meta(&"category", def.category)
+			_blocks_box.add_child(h)
 		var b := Button.new()
 		b.toggle_mode = true
 		b.button_group = group
@@ -123,6 +143,11 @@ func _build_left_panel() -> void:
 		b.pressed.connect(func(): workshop.call(&"select_block", def.id))
 		_blocks_box.add_child(b)
 		_block_buttons[def.id] = b
+	_shop_hint = Label.new()
+	_shop_hint.text = "More parts at Marine Supplies in town."
+	_shop_hint.add_theme_font_size_override(&"font_size", 13)
+	_shop_hint.modulate = Color(1, 1, 1, 0.7)
+	box.add_child(_shop_hint)
 	box.add_child(_title("Colour (C)"))
 	var row := HBoxContainer.new()
 	box.add_child(row)
@@ -253,11 +278,7 @@ func _on_load_chosen(id: int) -> void:
 
 func _panel(preset: Control.LayoutPreset, min_size: Vector2) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.13, 0.82)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(12)
-	p.add_theme_stylebox_override(&"panel", sb)
+	p.add_theme_stylebox_override(&"panel", UiStyle.box(UiStyle.PANEL, 10, Vector4(14, 12, 14, 12)))
 	p.custom_minimum_size = min_size
 	add_child(p)
 	p.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, 16)
@@ -276,6 +297,7 @@ func _title(t: String) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_size_override(&"font_size", 18)
+	l.add_theme_color_override(&"font_color", Color.WHITE)
 	return l
 
 

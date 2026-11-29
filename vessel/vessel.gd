@@ -73,6 +73,8 @@ var rpm := 0.0
 var water_l := 0.0
 ## Where the boat is tied up, if it is.
 var moored := false
+## Held by the anchor (see toggle_anchor) rather than by lines to a jetty.
+var anchored := false
 var _board_area: Interactable
 var _right_area: Interactable
 var mooring_transform := Transform3D()
@@ -225,7 +227,10 @@ func clear_payload(key: StringName) -> void:
 func set_helm_occupant(who: Node3D) -> void:
 	_helm_occupant = who
 	if who:
-		moored = false
+		# Lines to a jetty are let go when you take the helm; the anchor
+		# stays down until you raise it or put the throttle on.
+		if not anchored:
+			moored = false
 		set_payload(&"helm", 80.0, stats["helm_position"] + Vector3.UP * 0.6)
 	else:
 		clear_payload(&"helm")
@@ -239,8 +244,38 @@ func helm_occupant() -> Node3D:
 	return _helm_occupant
 
 
+## Drop or raise the anchor, if the boat has an anchor winch. Returns what
+## happened, for the player.
+func toggle_anchor() -> String:
+	if anchored:
+		anchored = false
+		moored = false
+		return "Anchor up. You're drifting."
+	if stats.get("anchor_rode", 0.0) <= 0.0:
+		return "This boat has no anchor. Marine Supplies sells an anchor winch."
+	if moored:
+		return "You're already tied up."
+	if linear_velocity.length() > 1.5:
+		return "Slow down before dropping the anchor."
+	var depth := sea_depth()
+	if depth > stats["anchor_rode"]:
+		return "Too deep to anchor here (%d m). The chain reaches %d m." % [roundi(depth), roundi(stats["anchor_rode"])]
+	moor_here()
+	anchored = true
+	return "Anchor down in %d m of water. Q raises it, or just put the throttle on." % roundi(depth)
+
+
+## How deep the sea is under the boat.
+func sea_depth() -> float:
+	var island := get_tree().get_first_node_in_group(&"island")
+	var ground: float = island.call(&"height_at", global_position.x, global_position.z) if island else -30.0
+	return maxf(Waves.height_at(global_position.x, global_position.z) - ground, 0.0)
+
+
 ## Tie up if we are stopped beside a jetty or dock. Returns true if moored.
 func try_moor() -> bool:
+	if anchored:
+		return false  # it stays on its anchor until that is raised
 	if engine_running and absf(throttle) > 0.05:
 		return false
 	if linear_velocity.length() > 1.5:
@@ -290,6 +325,7 @@ func moor_alongside(jetty: Node3D) -> void:
 	var origin := jetty.global_transform * target
 	origin.y = global_position.y
 	moored = true
+	anchored = false
 	mooring_transform = Transform3D(Basis(Vector3.UP, yaw), origin)
 
 
@@ -411,6 +447,9 @@ func _update_controls(delta: float) -> void:
 	if not engine_running:
 		throttle = 0.0
 	if engine_running and absf(throttle) > 0.05:
+		if anchored:
+			anchored = false
+			EventBus.notify.emit("You haul the anchor up and get under way.")
 		moored = false
 	# Revs follow the throttle with a little lag, and race when the propeller
 	# loses its grip on the water.

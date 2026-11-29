@@ -136,6 +136,7 @@ func load_game() -> void:
 			# Tied up if beside a jetty, otherwise left at anchor where it was.
 			if not player_boat.call(&"try_moor"):
 				player_boat.call(&"moor_here")
+				player_boat.set(&"anchored", player_boat.get(&"stats")["anchor_rode"] > 0.0)
 	var p: Variant = d.get("player")
 	if p is Dictionary:
 		player.global_position = Vector3(p["x"], float(p["y"]) + 0.3, p["z"])

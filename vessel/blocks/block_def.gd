@@ -3,7 +3,7 @@ extends Resource
 ## Definition of one kind of building block. One .tres file per block in
 ## res://data/blocks/. Adding a block type means adding a file here, not code.
 
-enum Shape { CUBE, WEDGE }
+enum Shape { CUBE, WEDGE, CORNER, INNER_CORNER }
 enum Category { STRUCTURE, PROPULSION, EQUIPMENT, DECORATION }
 
 @export var id: StringName
@@ -11,6 +11,9 @@ enum Category { STRUCTURE, PROPULSION, EQUIPMENT, DECORATION }
 @export_multiline var description := ""
 @export var category := Category.STRUCTURE
 @export var shape := Shape.CUBE
+## Shaped blocks only: the mirror image (slopes falling to the other side),
+## for long corners, which a turn can't make.
+@export var mirror := false
 ## Size in grid cells before rotation.
 @export var size := Vector3i.ONE
 ## The cell (in the block's own cells) that goes where the player clicks.
@@ -46,3 +49,9 @@ enum Category { STRUCTURE, PROPULSION, EQUIPMENT, DECORATION }
 @export var seats := 0
 ## A bilge pump: litres per hour it pumps out of the boat. Runs on its own.
 @export var pump_lph := 0.0
+## An anchor winch: how much chain it carries, so how deep it can anchor.
+@export var anchor_rode_m := 0.0
+## Fishing rod holders on this block. Each one aboard brings bites sooner.
+@export var rod_holders := 0
+## A live bait tank: bait is only used up half the time when fishing aboard.
+@export var bait_tank := false

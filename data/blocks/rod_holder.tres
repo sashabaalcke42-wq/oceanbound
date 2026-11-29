@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rod_holder"
+display_name = "Rod holder"
+description = "Set extra lines while you fish from the boat. Each one aboard, up to three, brings bites about 15% sooner."
+category = 2
+mass_kg = 0.5
+price = 45
+default_color = Color(0.82, 0.84, 0.86, 1)
+rod_holders = 1

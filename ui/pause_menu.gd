@@ -14,6 +14,7 @@ func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var root := Control.new()
+	root.theme = UiStyle.theme()
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
@@ -22,11 +23,7 @@ func _ready() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.13, 0.17, 0.97)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(28)
-	panel.add_theme_stylebox_override(&"panel", style)
+	panel.add_theme_stylebox_override(&"panel", UiStyle.box(UiStyle.BG, 12, Vector4(30, 26, 30, 22)))
 	panel.custom_minimum_size = Vector2(380, 0)
 	root.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
@@ -52,7 +49,7 @@ func _ready() -> void:
 		get_tree().quit())
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status.modulate = Color(0.75, 0.9, 1.0)
+	_status.add_theme_color_override(&"font_color", UiStyle.ACCENT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_status)
 	var hint := Label.new()

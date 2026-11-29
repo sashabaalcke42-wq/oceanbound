@@ -75,6 +75,21 @@ static func build(design: VesselDesign, problems: Array[String] = []) -> RigidBo
 			motor.add_child(grip)
 		vessel.add_child(pivot)
 
+	# Shaped hull blocks collide as their real shape, so you can walk up a
+	# sloped bow.
+	for entry in design.blocks:
+		var def := BlockLibrary.get_block(entry["id"])
+		if def.shape == BlockDef.Shape.CUBE:
+			continue
+		var xf := Transform3D(Orientations.basis(entry["rot"]), Vector3(entry["cell"]) * CELL)
+		var hull := ConvexPolygonShape3D.new()
+		var pts := PackedVector3Array()
+		for p in BlockShapes.points(def):
+			pts.append(xf * p)
+		hull.points = pts
+		var shaped := CollisionShape3D.new()
+		shaped.shape = hull
+		vessel.add_child(shaped)
 	for aabb in _collision_boxes(design):
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -105,6 +120,9 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 	var seat_spots: Array[Vector3] = []  # where someone would sit, feet on the floor
 	var seats := 0
 	var pump_lps := 0.0
+	var anchor_rode := 0.0
+	var rod_holders := 0
+	var bait_tank := false
 	var min_z := INF
 	var max_z := -INF
 	var min_x := INF
@@ -122,6 +140,9 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 		fuel += def.fuel_capacity_l
 		seats += def.seats
 		pump_lps += def.pump_lph / 3600.0
+		anchor_rode = maxf(anchor_rode, def.anchor_rode_m)
+		rod_holders += def.rod_holders
+		bait_tank = bait_tank or def.bait_tank
 		# Feet on the floor at the bottom of the seat's cell; the sitting pose
 		# puts the hips on the cushion (see the seat models).
 		if def.seats > 0:
@@ -160,9 +181,14 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 				"burn": def.fuel_burn_lph,
 			})
 		if def.buoyant:
-			var fill := 0.5 if def.shape == BlockDef.Shape.WEDGE else 1.0
-			for c in cells:
-				hull_cells[c] = fill
+			if def.shape == BlockDef.Shape.CUBE:
+				for c in cells:
+					hull_cells[c] = 1.0
+			else:
+				# A shaped block only partly fills its cells.
+				var fills := BlockShapes.cell_fill(def)
+				for o: Vector3i in fills:
+					hull_cells[entry["cell"] + Orientations.rotate_cell(entry["rot"], o)] = fills[o]
 
 	# Air enclosed by the hull (inside an open boat, below the gunwale) floats
 	# the boat as much as the hull itself does.
@@ -243,6 +269,9 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 		"helm_position": helm_pos,
 		"seats": seats,
 		"pump_lps": pump_lps,
+		"anchor_rode": anchor_rode,
+		"rod_holders": rod_holders,
+		"bait_tank": bait_tank,
 		# Where water can slop in over the side, and where it collects.
 		"openings": bilge["openings"],
 		"bilge_center": bilge["center"],
@@ -347,6 +376,8 @@ static func _collision_boxes(design: VesselDesign) -> Array[AABB]:
 	var singles := {}
 	for entry in design.blocks:
 		var def := BlockLibrary.get_block(entry["id"])
+		if def.shape != BlockDef.Shape.CUBE:
+			continue  # shaped blocks get their own convex shapes
 		if def.size == Vector3i.ONE:
 			singles[entry["cell"]] = true
 		else:
@@ -551,10 +582,12 @@ static func _build_mesh(design: VesselDesign, occupancy: Dictionary, skip_engine
 		if skip_engines and def.thrust_n > 0.0:
 			continue
 		st.set_color(entry["color"])
-		if def.shape == BlockDef.Shape.WEDGE:
-			_add_wedge(st, Vector3(entry["cell"]) * CELL, Orientations.basis(entry["rot"]))
+		if def.shape != BlockDef.Shape.CUBE:
+			_add_shaped(st, entry, def)
 		elif entry["id"] == &"cabin_window":
 			_add_window(st, entry, design, occupancy)
+		elif entry["id"] == &"railing":
+			_add_railing(st, entry, design, occupancy)
 		elif _add_detailed(st, entry):
 			pass
 		elif def.size == Vector3i.ONE:
@@ -577,14 +610,17 @@ const _WHITE := Color(0.95, 0.95, 0.92)
 
 
 ## Blocks drawn as their own models by `_add_detailed`, not as full cubes.
-const DETAILED_IDS := ["outboard_15hp", "outboard_15hp_remote", "outboard_40hp_remote",
+const DETAILED_IDS := ["outboard_15hp", "outboard_15hp_remote", "outboard_25hp", "outboard_40hp_remote",
 		"outboard_90hp_remote", "seat_helm", "bench_seat", "fuel_tank_12l", "fuel_tank_60l",
-		"cabin_window", "bilge_pump"]  # cabin_window is drawn by _add_window
+		"cabin_window", "bilge_pump", "bilge_pump_large", "anchor_winch", "rod_holder", "bait_tank",
+		"railing"]  # windows and railings are drawn by _add_window and _add_railing
 
 
 ## How much bigger than the 15 hp a motor's powerhead is drawn.
 static func _outboard_scale(id: StringName) -> float:
 	match String(id):
+		"outboard_25hp":
+			return 1.15
 		"outboard_40hp_remote":
 			return 1.3
 		"outboard_90hp_remote":
@@ -599,7 +635,7 @@ static func _add_detailed(st: SurfaceTool, entry: Dictionary) -> bool:
 	var col: Color = entry["color"]
 	var C := CELL
 	match String(entry["id"]):
-		"outboard_15hp", "outboard_15hp_remote", "outboard_40hp_remote", "outboard_90hp_remote":
+		"outboard_15hp", "outboard_15hp_remote", "outboard_25hp", "outboard_40hp_remote", "outboard_90hp_remote":
 			# Four cells tall: propeller at the bottom (y 0), powerhead on top
 			# (y 3), standing just above the transom. Thrust pushes the boat
 			# towards -Z, so the propeller sits at the back (+Z). Bigger motors
@@ -679,6 +715,40 @@ static func _add_detailed(st: SurfaceTool, entry: Dictionary) -> bool:
 			_obox(st, xf, mid + Vector3(-0.15, 0.1, 0.13), Vector3(0.05, 0.02, 0.05), _METAL)  # sender plate
 			_obox(st, xf, mid + Vector3(-0.15, 0.115, -0.13), Vector3(0.03, 0.03, 0.03), _METAL)  # fuel line
 			return true
+		"bilge_pump_large":
+			_obox(st, xf, Vector3(0, -0.05, 0), Vector3(0.16, 0.14, 0.16), col)  # pump body
+			_obox(st, xf, Vector3(0, -0.11, 0), Vector3(0.2, 0.02, 0.2), _DARK)  # strainer
+			_obox(st, xf, Vector3(0, 0.05, 0), Vector3(0.05, 0.08, 0.05), _DARK)  # outlet hose
+			return true
+		"anchor_winch":
+			# A drum on a base on the deck, with chain running forward over a
+			# bow roller and the anchor hanging from it.
+			_obox(st, xf, Vector3(0, -0.1, 0.02), Vector3(0.2, 0.05, 0.18), _METAL)  # base
+			_obox(st, xf, Vector3(0, -0.02, 0.04), Vector3(0.16, 0.1, 0.1), col)  # drum
+			_obox(st, xf, Vector3(0.1, -0.02, 0.04), Vector3(0.03, 0.12, 0.12), _DARK)  # drum flange
+			_obox(st, xf, Vector3(-0.1, -0.02, 0.04), Vector3(0.03, 0.12, 0.12), _DARK)
+			_obox(st, xf, Vector3(0, -0.04, -0.07), Vector3(0.02, 0.02, 0.12), _DARK)  # chain
+			_obox(st, xf, Vector3(0, -0.06, -0.12), Vector3(0.08, 0.04, 0.03), _METAL)  # roller
+			_obox(st, xf, Vector3(0, -0.06, -0.15), Vector3(0.025, 0.1, 0.025), _METAL)  # anchor shank
+			_obox(st, xf, Vector3(0, -0.11, -0.15), Vector3(0.12, 0.025, 0.04), _METAL)  # anchor flukes
+			return true
+		"rod_holder":
+			# A tube on a clamp, angled out and back, with a rod standing in it.
+			_obox(st, xf, Vector3(0, -0.1, 0), Vector3(0.08, 0.04, 0.08), _METAL)  # clamp
+			var lean := Basis(Vector3.RIGHT, 0.45)
+			_obox(st, xf, Vector3(0, -0.02, 0.02), Vector3(0.035, 0.16, 0.035), col, lean)  # tube
+			_obox(st, xf, Vector3(0, 0.45, 0.25), Vector3(0.015, 0.9, 0.015), _DARK, lean)  # rod
+			_obox(st, xf, Vector3(0.03, 0.08, 0.06), Vector3(0.04, 0.04, 0.04), _BRONZE, lean)  # reel
+			return true
+		"bait_tank":
+			# Two cells wide (+X): a round-ish tub with a lid and water inside.
+			var mid := Vector3(0.5 * C, 0, 0)
+			_obox(st, xf, mid + Vector3(0, -0.02, 0), Vector3(0.44, 0.2, 0.2), col)  # tub
+			_obox(st, xf, mid + Vector3(0, -0.02, 0), Vector3(0.4, 0.2, 0.22), col)  # rounded ends
+			_obox(st, xf, mid + Vector3(0, 0.07, 0), Vector3(0.38, 0.02, 0.16), Color(0.15, 0.4, 0.45))  # water
+			_obox(st, xf, mid + Vector3(-0.1, 0.09, 0), Vector3(0.2, 0.02, 0.2), _WHITE)  # half lid
+			_obox(st, xf, mid + Vector3(0.15, 0.1, 0.06), Vector3(0.04, 0.03, 0.04), _DARK)  # aerator
+			return true
 		"bilge_pump":
 			_obox(st, xf, Vector3(0, -0.06, 0), Vector3(0.12, 0.12, 0.12), col)  # pump body
 			_obox(st, xf, Vector3(0, -0.11, 0), Vector3(0.15, 0.02, 0.15), _DARK)  # strainer
@@ -708,6 +778,29 @@ static func _add_window(st: SurfaceTool, entry: Dictionary, design: VesselDesign
 	# The glass, with a thin mullion so a long screen still reads as panes.
 	_obox(st, xf, Vector3.ZERO, Vector3(CELL, CELL, 0.02), Color(0.2, 0.32, 0.4))
 	_obox(st, xf, Vector3(0, 0, 0), Vector3(0.008, CELL, 0.024), col.darkened(0.2))
+
+
+## A railing three cells tall: a top rail at waist height and a mid rail
+## running the full width, so a row joins up, with a post at each end of the
+## row and every other cell along it.
+static func _add_railing(st: SurfaceTool, entry: Dictionary, design: VesselDesign, occupancy: Dictionary) -> void:
+	var b := Orientations.basis(entry["rot"])
+	var xf := Transform3D(b, Vector3(entry["cell"]) * CELL)
+	var col: Color = entry["color"]
+	var C := CELL
+	var along := Vector3i((b * Vector3.RIGHT).round())
+	var rail_at := func(c: Vector3i) -> bool:
+		if not occupancy.has(c):
+			return false
+		var o := design.blocks[occupancy[c]]
+		return o["id"] == &"railing" and o["rot"] == entry["rot"]
+	var cell: Vector3i = entry["cell"]
+	var k: int = cell.x * along.x + cell.y * along.y + cell.z * along.z
+	if not rail_at.call(cell - along) or not rail_at.call(cell + along) or posmod(k, 2) == 0:
+		_obox(st, xf, Vector3(0, C, 0), Vector3(0.03, 3 * C, 0.03), col)  # post
+		_obox(st, xf, Vector3(0, -0.11, 0), Vector3(0.07, 0.02, 0.07), col.darkened(0.2))  # foot
+	_obox(st, xf, Vector3(0, 2 * C + 0.1, 0), Vector3(C, 0.035, 0.035), col)  # top rail
+	_obox(st, xf, Vector3(0, C, 0), Vector3(C, 0.02, 0.02), col)  # mid rail
 
 
 ## A box in a block's frame, optionally turned by `turn` about its own centre.
@@ -780,22 +873,15 @@ static func _add_face(st: SurfaceTool, center: Vector3, size: Vector3, n: Vector
 	_add_quad(st, c - hu - hv, c + hu - hv, c + hu + hv, c - hu + hv, n)
 
 
-## Unit wedge: full bottom and back (+Z) faces, sloping down towards -Z.
-static func _add_wedge(st: SurfaceTool, center: Vector3, b: Basis) -> void:
-	var h := CELL * 0.5
-	var pts := {
-		"A": Vector3(-h, -h, -h), "B": Vector3(h, -h, -h),
-		"C": Vector3(h, -h, h), "D": Vector3(-h, -h, h),
-		"E": Vector3(-h, h, h), "F": Vector3(h, h, h),
-	}
-	for k in pts:
-		pts[k] = center + b * pts[k]
-	var slope_n := (b * Vector3(0, 1, -1)).normalized()
-	_add_quad(st, pts["A"], pts["B"], pts["C"], pts["D"], b * Vector3.DOWN)
-	_add_quad(st, pts["D"], pts["C"], pts["F"], pts["E"], b * Vector3.BACK)
-	_add_quad(st, pts["A"], pts["B"], pts["F"], pts["E"], slope_n)
-	_add_tri(st, pts["A"], pts["D"], pts["E"], b * Vector3.LEFT)
-	_add_tri(st, pts["B"], pts["C"], pts["F"], b * Vector3.RIGHT)
+## A shaped hull block (wedge, corner, inner corner or a long one), face by
+## face from BlockShapes.
+static func _add_shaped(st: SurfaceTool, entry: Dictionary, def: BlockDef) -> void:
+	var xf := Transform3D(Orientations.basis(entry["rot"]), Vector3(entry["cell"]) * CELL)
+	for f: Dictionary in BlockShapes.faces(def):
+		var poly: PackedVector3Array = f["poly"]
+		var n: Vector3 = xf.basis * (f["normal"] as Vector3)
+		for i in range(1, poly.size() - 1):
+			_add_tri(st, xf * poly[0], xf * poly[i], xf * poly[i + 1], n)
 
 
 static func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
