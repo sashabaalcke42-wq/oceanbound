@@ -75,6 +75,21 @@ static func build(design: VesselDesign, problems: Array[String] = []) -> RigidBo
 			motor.add_child(grip)
 		vessel.add_child(pivot)
 
+	# Shaped hull blocks collide as their real shape, so you can walk up a
+	# sloped bow.
+	for entry in design.blocks:
+		var def := BlockLibrary.get_block(entry["id"])
+		if def.shape == BlockDef.Shape.CUBE:
+			continue
+		var xf := Transform3D(Orientations.basis(entry["rot"]), Vector3(entry["cell"]) * CELL)
+		var hull := ConvexPolygonShape3D.new()
+		var pts := PackedVector3Array()
+		for p in BlockShapes.points(def):
+			pts.append(xf * p)
+		hull.points = pts
+		var shaped := CollisionShape3D.new()
+		shaped.shape = hull
+		vessel.add_child(shaped)
 	for aabb in _collision_boxes(design):
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -166,9 +181,14 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 				"burn": def.fuel_burn_lph,
 			})
 		if def.buoyant:
-			var fill := 0.5 if def.shape == BlockDef.Shape.WEDGE else 1.0
-			for c in cells:
-				hull_cells[c] = fill
+			if def.shape == BlockDef.Shape.CUBE:
+				for c in cells:
+					hull_cells[c] = 1.0
+			else:
+				# A shaped block only partly fills its cells.
+				var fills := BlockShapes.cell_fill(def)
+				for o: Vector3i in fills:
+					hull_cells[entry["cell"] + Orientations.rotate_cell(entry["rot"], o)] = fills[o]
 
 	# Air enclosed by the hull (inside an open boat, below the gunwale) floats
 	# the boat as much as the hull itself does.
@@ -356,6 +376,8 @@ static func _collision_boxes(design: VesselDesign) -> Array[AABB]:
 	var singles := {}
 	for entry in design.blocks:
 		var def := BlockLibrary.get_block(entry["id"])
+		if def.shape != BlockDef.Shape.CUBE:
+			continue  # shaped blocks get their own convex shapes
 		if def.size == Vector3i.ONE:
 			singles[entry["cell"]] = true
 		else:
@@ -560,8 +582,8 @@ static func _build_mesh(design: VesselDesign, occupancy: Dictionary, skip_engine
 		if skip_engines and def.thrust_n > 0.0:
 			continue
 		st.set_color(entry["color"])
-		if def.shape == BlockDef.Shape.WEDGE:
-			_add_wedge(st, Vector3(entry["cell"]) * CELL, Orientations.basis(entry["rot"]))
+		if def.shape != BlockDef.Shape.CUBE:
+			_add_shaped(st, entry, def)
 		elif entry["id"] == &"cabin_window":
 			_add_window(st, entry, design, occupancy)
 		elif entry["id"] == &"railing":
@@ -851,22 +873,15 @@ static func _add_face(st: SurfaceTool, center: Vector3, size: Vector3, n: Vector
 	_add_quad(st, c - hu - hv, c + hu - hv, c + hu + hv, c - hu + hv, n)
 
 
-## Unit wedge: full bottom and back (+Z) faces, sloping down towards -Z.
-static func _add_wedge(st: SurfaceTool, center: Vector3, b: Basis) -> void:
-	var h := CELL * 0.5
-	var pts := {
-		"A": Vector3(-h, -h, -h), "B": Vector3(h, -h, -h),
-		"C": Vector3(h, -h, h), "D": Vector3(-h, -h, h),
-		"E": Vector3(-h, h, h), "F": Vector3(h, h, h),
-	}
-	for k in pts:
-		pts[k] = center + b * pts[k]
-	var slope_n := (b * Vector3(0, 1, -1)).normalized()
-	_add_quad(st, pts["A"], pts["B"], pts["C"], pts["D"], b * Vector3.DOWN)
-	_add_quad(st, pts["D"], pts["C"], pts["F"], pts["E"], b * Vector3.BACK)
-	_add_quad(st, pts["A"], pts["B"], pts["F"], pts["E"], slope_n)
-	_add_tri(st, pts["A"], pts["D"], pts["E"], b * Vector3.LEFT)
-	_add_tri(st, pts["B"], pts["C"], pts["F"], b * Vector3.RIGHT)
+## A shaped hull block (wedge, corner, inner corner or a long one), face by
+## face from BlockShapes.
+static func _add_shaped(st: SurfaceTool, entry: Dictionary, def: BlockDef) -> void:
+	var xf := Transform3D(Orientations.basis(entry["rot"]), Vector3(entry["cell"]) * CELL)
+	for f: Dictionary in BlockShapes.faces(def):
+		var poly: PackedVector3Array = f["poly"]
+		var n: Vector3 = xf.basis * (f["normal"] as Vector3)
+		for i in range(1, poly.size() - 1):
+			_add_tri(st, xf * poly[0], xf * poly[i], xf * poly[i + 1], n)
 
 
 static func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:

@@ -25,6 +25,7 @@ var _load_popup: PopupMenu
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiStyle.theme()
 	_build_left_panel()
 	_build_right_panel()
 	_build_tutorial_panel()
@@ -54,6 +55,10 @@ func refresh() -> void:
 		b.button_pressed = id == workshop.get(&"selected_block")
 		b.visible = Inventory.count(id) > 0 or used.has(id) or id == workshop.get(&"selected_block")
 		any_hidden = any_hidden or not b.visible
+	# A category heading shows only while something under it does.
+	for c in _blocks_box.get_children():
+		if c.has_meta(&"category"):
+			c.visible = _block_buttons.keys().any(func(id): return BlockLibrary.get_block(id).category == c.get_meta(&"category") and (_block_buttons[id] as Button).visible)
 	_shop_hint.visible = any_hidden
 	_fit_block_list()
 	for i in _swatches.size():
@@ -123,7 +128,13 @@ func _build_left_panel() -> void:
 	var group := ButtonGroup.new()
 	var defs := BlockLibrary.all_blocks()
 	defs.sort_custom(func(a: BlockDef, b: BlockDef): return [a.category, a.display_name] < [b.category, b.display_name])
+	var last_category := -1
 	for def in defs:
+		if def.category != last_category:
+			last_category = def.category
+			var h := UiStyle.label(["HULL & CABIN", "MOTORS", "FITTINGS", "DECK"][def.category], 12, UiStyle.GOLD)
+			h.set_meta(&"category", def.category)
+			_blocks_box.add_child(h)
 		var b := Button.new()
 		b.toggle_mode = true
 		b.button_group = group
@@ -267,11 +278,7 @@ func _on_load_chosen(id: int) -> void:
 
 func _panel(preset: Control.LayoutPreset, min_size: Vector2) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.13, 0.82)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(12)
-	p.add_theme_stylebox_override(&"panel", sb)
+	p.add_theme_stylebox_override(&"panel", UiStyle.box(UiStyle.PANEL, 10, Vector4(14, 12, 14, 12)))
 	p.custom_minimum_size = min_size
 	add_child(p)
 	p.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, 16)
@@ -290,6 +297,7 @@ func _title(t: String) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_size_override(&"font_size", 18)
+	l.add_theme_color_override(&"font_color", Color.WHITE)
 	return l
 
 

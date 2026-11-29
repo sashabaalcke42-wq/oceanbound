@@ -93,8 +93,9 @@ your inventory.
 3.25 m x 8.25 m, with room for a wheelhouse, for $120 a visit. A short guide
 shows you round the first time.
 
-**Parts at Marine Supplies** include aluminium and lighter fibreglass hull
-blocks, 15 and 25 hp tiller outboards, 15, 40 and 90 hp remote outboards
+**Parts at Marine Supplies** are sorted into tabs. They include aluminium and
+lighter fibreglass hull blocks in several shapes (full blocks, slopes,
+corners, inner corners, long slopes and long corners for a fine bow), 15 and 25 hp tiller outboards, 15, 40 and 90 hp remote outboards
 (steered from a helm seat with a wheel), 12 L and 60 L fuel tanks, bilge
 pumps, cabin panels and windows, railings that stop you falling overboard,
 an anchor winch (press **Q** aboard to anchor out at sea), rod holders (each

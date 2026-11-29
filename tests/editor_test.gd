@@ -174,6 +174,40 @@ func _ready() -> void:
 		one.add_block(id, Vector3i.ZERO)
 		_check(VesselBuilder.mesh_for(one).get_surface_count() > 0, "%s has a model" % id)
 
+	# Hull shapes: how much of their cells they fill, and their faces.
+	var fill_of := func(id: StringName) -> Dictionary: return BlockShapes.cell_fill(BlockLibrary.get_block(id))
+	var near := func(a: float, b: float) -> bool: return absf(a - b) < 0.04
+	_check(near.call(fill_of.call(&"hull_aluminium_wedge")[Vector3i.ZERO], 0.5), "a wedge fills half its cell")
+	_check(near.call(fill_of.call(&"hull_aluminium_corner")[Vector3i.ZERO], 1.0 / 3.0), "a corner fills a third")
+	_check(near.call(fill_of.call(&"hull_aluminium_inner_corner")[Vector3i.ZERO], 5.0 / 6.0), "an inner corner fills five sixths")
+	var lw: Dictionary = fill_of.call(&"hull_aluminium_long_wedge")
+	_check(near.call(lw[Vector3i(0, 0, 0)], 0.25) and near.call(lw[Vector3i(0, 0, 1)], 0.75), "a long slope fills a quarter of its front cell and three quarters of the back")
+	var lc: Dictionary = fill_of.call(&"hull_aluminium_long_corner_l")
+	_check(near.call(lc[Vector3i(0, 0, 0)] + lc[Vector3i(0, 0, 1)], 2.0 / 3.0), "a long corner fills two thirds of a cell in all")
+	var face_count := func(id: StringName) -> int: return BlockShapes.faces(BlockLibrary.get_block(id)).size()
+	_check(face_count.call(&"hull_aluminium_wedge") == 5 and face_count.call(&"hull_aluminium_corner") == 5
+			and face_count.call(&"hull_aluminium_inner_corner") == 7, "shapes have the right faces (wedge 5, corner 5, inner corner 7)")
+	var pl: PackedVector3Array = BlockShapes.points(BlockLibrary.get_block(&"hull_aluminium_long_corner_l"))
+	var pr: PackedVector3Array = BlockShapes.points(BlockLibrary.get_block(&"hull_aluminium_long_corner_r"))
+	_check(pl[4].x < 0.0 and pr[4].x > 0.0, "left and right long corners are mirror images")
+	for id in [&"corner", &"inner_corner", &"long_wedge", &"long_corner_l", &"long_corner_r"]:
+		for mat in ["aluminium", "fibreglass"]:
+			var bid := StringName("hull_%s_%s" % [mat, id])
+			_check(BlockLibrary.get_block(bid) != null and str(market.get(&"stock")).contains(String(bid)), "%s is sold" % bid)
+	# A bow of corners and slopes still floats and builds.
+	var shaped := StarterKit.blueprint()
+	var shaped_stats := VesselBuilder.compute_stats(shaped)
+	for e in shaped.blocks:
+		if e["id"] == &"hull_aluminium_wedge" and (e["cell"].x == -3 or e["cell"].x == 3):
+			e["id"] = &"hull_aluminium_corner"
+	var sa := VesselBuilder.analyse(shaped)
+	_check((sa["problems"] as Array).is_empty(), "a bow with corner blocks is fine %s" % [sa["problems"]])
+	_check(sa["stats"]["displacement_kg"] < shaped_stats["displacement_kg"], "corners float a little less than wedges")
+	var sb := VesselBuilder.build(shaped, [] as Array[String])
+	_check(sb != null and sb.get_children().any(func(c): return c is CollisionShape3D and c.shape is ConvexPolygonShape3D), "shaped blocks collide as their real shape")
+	if sb:
+		sb.free()
+
 	# Grid raycast: straight down onto a block hits its top face.
 	var occ := {Vector3i(1, 0, 2): 0}
 	var hit := GridRaycast.cast(Vector3(1.2, 6.0, 2.1), Vector3.DOWN, occ)

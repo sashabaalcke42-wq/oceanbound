@@ -15,18 +15,17 @@ func _fill() -> void:
 		var detail := "%s\nNext: %s." % [j.description, j.status_text()]
 		if j.time_limit > 0.0:
 			detail += "  Time left: %s." % _clock(j.time_left)
-		add_row("%s  ($%d)" % [j.title, j.reward], detail, [["Give up", Jobs.abandon]])
+		add_row(j.title, detail, [["Give up", Jobs.abandon, true, false]], "$%d" % j.reward, UiStyle.GOLD)
 	add_heading("Available")
 	var board := Jobs.board()
 	if board.is_empty():
-		add_row("Nothing today", "Check back later.")
+		add_note("Nothing on the board right now. Check back later.")
 	for j in board:
 		var detail := j.description
 		detail += "\nTime allowed: %s." % (_clock(j.time_limit) if j.time_limit > 0.0 else "no limit")
 		if j.requirements != "":
 			detail += "  Needs: %s" % j.requirements
-		add_row("%s  ($%d)" % [j.title, j.reward], detail,
-				[["Accept", Jobs.accept.bind(j), Jobs.active == null]])
+		add_row(j.title, detail, [["Accept", Jobs.accept.bind(j), Jobs.active == null]], "$%d" % j.reward, UiStyle.GOLD)
 
 
 static func _clock(seconds: float) -> String:
