@@ -89,6 +89,8 @@ var submerged_ratio := 0.0
 var prop_grip := 1.0
 
 var _payloads := {}  # key -> [mass, local position]
+## The water height under each buoyancy column last tick.
+var _prev_surface := PackedFloat32Array()
 ## Sideways middle of the hull's waterplane (local x). Thrust is shifted by
 ## how far the centre of mass sits off it (see `_apply_thrust`).
 var _hull_center_x := 0.0
@@ -107,7 +109,7 @@ var _misfire := 0.0
 var _flood_rng := RandomNumberGenerator.new()
 const FLOOD_RATE_RUNNING := 0.4   # per second under water, engine running
 const FLOOD_RATE_OFF := 0.08      # per second under water, engine off
-const CLEAR_RATE_RUNNING := 0.06  # per second above water, running it dry
+const CLEAR_RATE_RUNNING := 0.08  # per second above water, running it dry
 const CLEAR_RATE_OFF := 0.02
 const CRANK_CLEARS := 0.15        # each pull of the starter on a locked engine
 const UNLOCK_BELOW := 0.45
@@ -327,10 +329,22 @@ func _physics_process(delta: float) -> void:
 	# boats swamp instead, so the lift is capped at a few times the weight;
 	# the water coming in over the side does the rest.
 	var pushes: Array = []
-	for col: Dictionary in stats["columns"]:
+	var columns: Array = stats["columns"]
+	if _prev_surface.size() != columns.size():
+		_prev_surface.resize(columns.size())
+		_prev_surface.fill(NAN)
+	for ci in columns.size():
+		var col: Dictionary = columns[ci]
 		var p: Vector3 = xf * (col["pos"] as Vector3)
 		var hh: float = col["half_height"]
 		var surface := Waves.height_at(p.x, p.z)
+		# How fast the water rises or falls under this part of the hull, as
+		# the boat moves over the waves. Heave damping works against the hull
+		# moving through the water, not against moving at all, so a hull
+		# driving into a rising wave face is lifted with it instead of
+		# ploughing in.
+		var surface_rate := 0.0 if is_nan(_prev_surface[ci]) else (surface - _prev_surface[ci]) / delta
+		_prev_surface[ci] = surface
 		var frac := clampf((surface - (p.y - hh)) / (hh * 2.0), 0.0, 1.0)
 		if frac <= 0.0:
 			continue
@@ -339,7 +353,10 @@ func _physics_process(delta: float) -> void:
 		# Push at the centre of the submerged part of the column.
 		var at := Vector3(p.x, p.y - hh + hh * frac, p.z)
 		var v_point := linear_velocity + angular_velocity.cross(at - com_world)
-		var damping: float = -profile["heave_damping"] * (col["area"] as float) * frac * v_point.y
+		var damping: float = -profile["heave_damping"] * (col["area"] as float) * frac * (v_point.y - clampf(surface_rate, -4.0, 4.0))
+		# Never more than the column's own buoyancy, so a steep wave lifts the
+		# hull but cannot throw it into the air.
+		damping = clampf(damping, -lift, lift)
 		pushes.append([lift, damping, at])
 	var cap: float = profile["max_lift_ratio"] * mass * GRAVITY
 	var lift_scale := minf(1.0, cap / maxf(total_buoyancy, 0.001))
@@ -463,23 +480,27 @@ func _apply_thrust(xf: Transform3D, delta: float) -> void:
 		EventBus.notify.emit("The engine coughs and dies. Out of fuel.")
 
 
-## Is any engine's air intake (under the top of its cowling) under the water?
-func _powerhead_under(xf: Transform3D) -> bool:
+## How deep the deepest engine air intake (under the top of its cowling) is
+## under the water, in metres; 0 if they are all dry.
+func _powerhead_under(xf: Transform3D) -> float:
+	var deepest := 0.0
 	for e: Dictionary in stats["engines"]:
 		var intake: Vector3 = xf * (e.get("intake", e.get("head", e["pos"])) as Vector3)
-		if intake.y < Waves.height_at(intake.x, intake.z):
-			return true
-	return false
+		deepest = maxf(deepest, Waves.height_at(intake.x, intake.z) - intake.y)
+	return deepest
 
 
-func _update_flood(wet: bool, delta: float) -> void:
+func _update_flood(depth: float, delta: float) -> void:
+	var wet := depth > 0.0
 	_head_wet = wet
 	_misfire = maxf(_misfire - delta, 0.0)
 	if stats["engines"].is_empty():
 		return
 	var before := engine_flood
 	if wet:
-		engine_flood = minf(engine_flood + (FLOOD_RATE_RUNNING if engine_running else FLOOD_RATE_OFF) * delta, 1.0)
+		# A splash over the cowling lets in a little; a dunk lets in a lot.
+		var soak := clampf(depth / 0.15, 0.2, 1.0)
+		engine_flood = minf(engine_flood + (FLOOD_RATE_RUNNING if engine_running else FLOOD_RATE_OFF) * soak * delta, 1.0)
 	elif not hydrolocked:
 		engine_flood = maxf(engine_flood - (CLEAR_RATE_RUNNING if engine_running else CLEAR_RATE_OFF) * delta, 0.0)
 	if engine_running:
