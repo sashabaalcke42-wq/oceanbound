@@ -14,6 +14,7 @@ var _dry_y := 0.0
 var _drift_from := Vector3.ZERO
 var _min_y := INF
 var _heading_from := 0.0
+var _top_kn := 0.0
 
 
 func _ready() -> void:
@@ -153,7 +154,36 @@ func _physics_process(_delta: float) -> void:
 				var water: float = boat.get(&"water_l")
 				print("Overloaded in a rough sea for 26 s: %.0f L of water aboard, lowest %.2f m" % [water, boat.global_position.y])
 				_check(water > 5.0, "an overloaded boat ships water in rough seas")
+				_start_launch()
+				_next()
+		9:  # the dry dock's cabin launch, flat out through normal waves
+			boat.set(&"input_throttle_axis", 1.0 if t > 2.0 else 0.0)
+			boat.set(&"input_steer_axis", 1.0 if t > 16.0 and t < 20.0 else 0.0)
+			if t > 2.0:
+				_max_tilt = maxf(_max_tilt, _tilt_deg())
+				_top_kn = maxf(_top_kn, boat.get(&"speed_ms") * 1.944)
+			if t >= 26.0:
+				print("Cabin launch flat out in normal waves: top %.1f kn, max tilt %.0f deg, engine flood %.2f, %.0f L aboard" % [
+					_top_kn, _max_tilt, boat.get(&"engine_flood"), boat.get(&"water_l")])
+				_check(_top_kn > 15.0, "the 90 hp launch gets going")
+				_check(_max_tilt < 60.0 and boat.global_basis.y.dot(Vector3.UP) > 0.8, "the launch stays upright in normal waves")
+				_check(boat.get(&"engine_running") and boat.get(&"engine_flood") < 0.05, "its engine stays dry")
 				_finish()
+
+
+func _start_launch() -> void:
+	boat.queue_free()
+	var problems: Array[String] = []
+	boat = VesselBuilder.build(DevDesigns.cabin_launch(), problems)
+	_check(boat != null, "the cabin launch builds (%s)" % ", ".join(problems))
+	add_child(boat)
+	Waves.amplitude_scale = 1.0
+	Waves.wind_speed = 5.0
+	var st: Dictionary = boat.get(&"stats")
+	boat.global_position = Vector3(40, VesselBuilder.float_height(st) + Waves.height_at(40, 0), 0)
+	boat.call(&"set_helm_occupant", self)
+	boat.call(&"set_engine_running", true)
+	_max_tilt = 0.0
 
 
 func _next() -> void:

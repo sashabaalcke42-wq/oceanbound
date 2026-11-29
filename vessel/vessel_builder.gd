@@ -152,7 +152,7 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 				"head": Vector3(highest) * CELL,
 				# The air intake under the cowling's cap: if water reaches it,
 				# the engine floods.
-				"intake": block_xf * OUTBOARD_INTAKE,
+				"intake": block_xf * Vector3(0, 3 * CELL + 0.2 * _outboard_scale(entry["id"]), OUTBOARD_INTAKE.z),
 				"pitch_speed": def.prop_pitch_speed_ms,
 				"forward": b * Vector3.FORWARD,
 				"thrust": def.thrust_n,
@@ -553,6 +553,8 @@ static func _build_mesh(design: VesselDesign, occupancy: Dictionary, skip_engine
 		st.set_color(entry["color"])
 		if def.shape == BlockDef.Shape.WEDGE:
 			_add_wedge(st, Vector3(entry["cell"]) * CELL, Orientations.basis(entry["rot"]))
+		elif entry["id"] == &"cabin_window":
+			_add_window(st, entry, design, occupancy)
 		elif _add_detailed(st, entry):
 			pass
 		elif def.size == Vector3i.ONE:
@@ -575,8 +577,19 @@ const _WHITE := Color(0.95, 0.95, 0.92)
 
 
 ## Blocks drawn as their own models by `_add_detailed`, not as full cubes.
-const DETAILED_IDS := ["outboard_15hp", "outboard_15hp_remote", "seat_helm", "bench_seat",
-		"fuel_tank_12l", "bilge_pump"]
+const DETAILED_IDS := ["outboard_15hp", "outboard_15hp_remote", "outboard_40hp_remote",
+		"outboard_90hp_remote", "seat_helm", "bench_seat", "fuel_tank_12l", "fuel_tank_60l",
+		"cabin_window", "bilge_pump"]  # cabin_window is drawn by _add_window
+
+
+## How much bigger than the 15 hp a motor's powerhead is drawn.
+static func _outboard_scale(id: StringName) -> float:
+	match String(id):
+		"outboard_40hp_remote":
+			return 1.3
+		"outboard_90hp_remote":
+			return 1.6
+	return 1.0
 
 
 ## Adds a recognisable model for equipment blocks. Returns false for blocks
@@ -586,36 +599,45 @@ static func _add_detailed(st: SurfaceTool, entry: Dictionary) -> bool:
 	var col: Color = entry["color"]
 	var C := CELL
 	match String(entry["id"]):
-		"outboard_15hp", "outboard_15hp_remote":
+		"outboard_15hp", "outboard_15hp_remote", "outboard_40hp_remote", "outboard_90hp_remote":
 			# Four cells tall: propeller at the bottom (y 0), powerhead on top
 			# (y 3), standing just above the transom. Thrust pushes the boat
-			# towards -Z, so the propeller sits at the back (+Z).
+			# towards -Z, so the propeller sits at the back (+Z). Bigger motors
+			# have a bigger powerhead (scaled by k) on the same shaft.
 			var tiller: bool = BlockLibrary.get_block(entry["id"]).tiller
+			var k := _outboard_scale(entry["id"])
+			var g := sqrt(k)  # the gearcase and propeller grow less
 			var trim := _DARK if not tiller else col.lightened(0.25)
-			_obox(st, xf, Vector3(0, 3 * C + 0.13, 0.04), Vector3(0.2, 0.24, 0.28), col)  # cowling
-			_obox(st, xf, Vector3(0, 3 * C + 0.26, 0.04), Vector3(0.17, 0.03, 0.24), trim)  # cap
-			_arrow(st, xf, Vector3(0, 3 * C + 0.277, 0.03), 0.14, _WHITE if tiller else _DARK)  # points forward
-			_obox(st, xf, Vector3(0, 3 * C + 0.06, 0.04), Vector3(0.205, 0.02, 0.285), trim)  # cowling seam
-			_obox(st, xf, Vector3(0, 3 * C - 0.04, 0.03), Vector3(0.13, 0.12, 0.16), _DARK)  # midsection
-			_obox(st, xf, Vector3(0, 3 * C + 0.1, -0.13), Vector3(0.12, 0.1, 0.08), _METAL)  # clamp over the transom
-			_obox(st, xf, Vector3(0, 3 * C + 0.02, -0.2), Vector3(0.1, 0.03, 0.03), _METAL)  # clamp screws
+			var head := 3 * C
+			_obox(st, xf, Vector3(0, head + 0.13 * k, 0.04 * k), Vector3(0.2, 0.24, 0.28) * k, col)  # cowling
+			_obox(st, xf, Vector3(0, head + 0.26 * k, 0.04 * k), Vector3(0.17 * k, 0.03, 0.24 * k), trim)  # cap
+			_arrow(st, xf, Vector3(0, head + 0.26 * k + 0.017, 0.03 * k), 0.14 * k, _WHITE if tiller else _DARK)  # points forward
+			_obox(st, xf, Vector3(0, head + 0.06 * k, 0.04 * k), Vector3(0.205 * k, 0.02, 0.285 * k), trim)  # cowling seam
+			if k > 1.0:
+				# A maker's stripe along each side of the bigger cowlings.
+				for sx in [-1.0, 1.0]:
+					_obox(st, xf, Vector3(sx * 0.101 * k, head + 0.16 * k, 0.04 * k), Vector3(0.004, 0.03 * k, 0.2 * k), _BRONZE)
+			_obox(st, xf, Vector3(0, head - 0.04, 0.03), Vector3(0.13 * g, 0.12, 0.16 * g), _DARK)  # midsection
+			_obox(st, xf, Vector3(0, head + 0.1, -0.13), Vector3(0.12, 0.1, 0.08), _METAL)  # clamp over the transom
+			_obox(st, xf, Vector3(0, head + 0.02, -0.2), Vector3(0.1, 0.03, 0.03), _METAL)  # clamp screws
 			if tiller:
 				_obox(st, xf, Vector3(0, TILLER_GRIP.y, -0.25), Vector3(0.04, 0.04, 0.3), _DARK)  # tiller arm
 				_obox(st, xf, TILLER_GRIP + Vector3(0, 0, 0.02), Vector3(0.055, 0.055, 0.1), Color(0.2, 0.2, 0.21))  # twist grip
 				_obox(st, xf, Vector3(0.03, TILLER_GRIP.y + 0.015, -0.13), Vector3(0.025, 0.025, 0.025), Color(0.85, 0.12, 0.1))  # kill switch
 			else:
 				# Steering link and the cable running forward to the wheel.
-				_obox(st, xf, Vector3(0, 3 * C + 0.0, -0.13), Vector3(0.03, 0.03, 0.12), _METAL)
-				_obox(st, xf, Vector3(0, 3 * C + 0.0, -0.26), Vector3(0.025, 0.025, 0.14), _DARK)
-			_obox(st, xf, Vector3(0, 1.5 * C, 0.03), Vector3(0.06, 0.62, 0.09), _DARK)  # shaft
-			_obox(st, xf, Vector3(0, 0.08, 0.03), Vector3(0.16, 0.015, 0.2), _DARK)  # cavitation plate
-			_obox(st, xf, Vector3(0, -0.02, 0.03), Vector3(0.075, 0.075, 0.22), _DARK)  # gearcase
-			_obox(st, xf, Vector3(0, -0.07, 0.06), Vector3(0.02, 0.06, 0.1), _DARK)  # skeg
-			_obox(st, xf, Vector3(0, -0.02, 0.155), Vector3(0.04, 0.04, 0.04), _BRONZE)  # hub
+				_obox(st, xf, Vector3(0, head + 0.0, -0.13), Vector3(0.03, 0.03, 0.12), _METAL)
+				_obox(st, xf, Vector3(0, head + 0.0, -0.26), Vector3(0.025, 0.025, 0.14), _DARK)
+			_obox(st, xf, Vector3(0, 1.5 * C, 0.03), Vector3(0.06 * g, 0.62, 0.09 * g), _DARK)  # shaft
+			_obox(st, xf, Vector3(0, 0.08, 0.03), Vector3(0.16, 0.015, 0.2) * g, _DARK)  # cavitation plate
+			_obox(st, xf, Vector3(0, -0.02, 0.03), Vector3(0.075, 0.075, 0.22) * g, _DARK)  # gearcase
+			_obox(st, xf, Vector3(0, -0.07, 0.06), Vector3(0.02, 0.06, 0.1) * g, _DARK)  # skeg
+			var hub := Vector3(0, -0.02, 0.03 + 0.125 * g)
+			_obox(st, xf, hub, Vector3(0.04, 0.04, 0.04) * g, _BRONZE if k <= 1.0 else _METAL)  # hub
 			for i in 3:
 				var blade := Basis(Vector3.BACK, i * TAU / 3.0 + 0.3)
-				_obox(st, xf, Vector3(0, -0.02, 0.16) + blade * Vector3(0, 0.07, 0), Vector3(0.05, 0.12, 0.012),
-						_BRONZE, blade * Basis(Vector3.UP, 0.35))
+				_obox(st, xf, hub + Vector3(0, 0, 0.005) + blade * Vector3(0, 0.07 * g, 0), Vector3(0.05, 0.12, 0.012) * g,
+						_BRONZE if k <= 1.0 else _METAL, blade * Basis(Vector3.UP, 0.35))
 			return true
 		"seat_helm":
 			# Two cells wide (along +X): a seat facing forward with a backrest
@@ -646,12 +668,46 @@ static func _add_detailed(st: SurfaceTool, entry: Dictionary) -> bool:
 			_obox(st, xf, mid + Vector3(-0.17, 0.12, -0.02), Vector3(0.03, 0.03, 0.03), _METAL)  # fuel line
 			_obox(st, xf, mid + Vector3(-0.02, 0.13, 0), Vector3(0.18, 0.025, 0.03), _DARK)  # handle
 			return true
+		"fuel_tank_60l":
+			# Two cells wide (+X) and two long (+Z), a low tank under the floor.
+			var mid := Vector3(0.5 * C, 0, 0.5 * C)
+			_obox(st, xf, mid + Vector3(0, -0.02, 0), Vector3(0.47, 0.2, 0.47), col)  # tank
+			_obox(st, xf, mid + Vector3(0, 0.085, 0), Vector3(0.42, 0.02, 0.42), col.darkened(0.15))  # top
+			for rz in [-0.12, 0.12]:
+				_obox(st, xf, mid + Vector3(0, -0.02, rz), Vector3(0.475, 0.025, 0.03), col.darkened(0.25))  # strap
+			_obox(st, xf, mid + Vector3(0.15, 0.11, -0.13), Vector3(0.06, 0.04, 0.06), _DARK)  # filler cap
+			_obox(st, xf, mid + Vector3(-0.15, 0.1, 0.13), Vector3(0.05, 0.02, 0.05), _METAL)  # sender plate
+			_obox(st, xf, mid + Vector3(-0.15, 0.115, -0.13), Vector3(0.03, 0.03, 0.03), _METAL)  # fuel line
+			return true
 		"bilge_pump":
 			_obox(st, xf, Vector3(0, -0.06, 0), Vector3(0.12, 0.12, 0.12), col)  # pump body
 			_obox(st, xf, Vector3(0, -0.11, 0), Vector3(0.15, 0.02, 0.15), _DARK)  # strainer
 			_obox(st, xf, Vector3(0, 0.03, 0), Vector3(0.03, 0.08, 0.03), _DARK)  # outlet hose
 			return true
 	return false
+
+
+## A window pane, with glass facing ±Z in the block's frame. Rows of windows
+## at the same angle join into one long windscreen: the frame is drawn only
+## along edges with no window beside them.
+static func _add_window(st: SurfaceTool, entry: Dictionary, design: VesselDesign, occupancy: Dictionary) -> void:
+	var b := Orientations.basis(entry["rot"])
+	var xf := Transform3D(b, Vector3(entry["cell"]) * CELL)
+	var col: Color = entry["color"]
+	var h := CELL * 0.5
+	var t := 0.035  # frame width
+	for side in [Vector3.LEFT, Vector3.RIGHT, Vector3.DOWN, Vector3.UP]:
+		var n: Vector3i = entry["cell"] + Vector3i((b * side).round())
+		if occupancy.has(n):
+			var other := design.blocks[occupancy[n]]
+			if other["id"] == &"cabin_window" and other["rot"] == entry["rot"]:
+				continue
+		var along_x: bool = side.x != 0.0
+		var size := Vector3(t, CELL, CELL) if along_x else Vector3(CELL, t, CELL)
+		_obox(st, xf, side * (h - t * 0.5), size, col)
+	# The glass, with a thin mullion so a long screen still reads as panes.
+	_obox(st, xf, Vector3.ZERO, Vector3(CELL, CELL, 0.02), Color(0.2, 0.32, 0.4))
+	_obox(st, xf, Vector3(0, 0, 0), Vector3(0.008, CELL, 0.024), col.darkened(0.2))
 
 
 ## A box in a block's frame, optionally turned by `turn` about its own centre.

@@ -34,6 +34,7 @@ static func save(world: Node) -> bool:
 		"economy": Economy.to_dict(),
 		"inventory": _inventory_without_job_items(),
 		"tutorial_done": GameState.tutorial_done,
+		"dry_dock_tutorial_done": GameState.dry_dock_tutorial_done,
 		"design": GameState.player_design.to_dict() if GameState.player_design else null,
 		"player": _place_of(player, player.get(&"_yaw")),
 	}

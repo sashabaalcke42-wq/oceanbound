@@ -9,6 +9,8 @@ const WORKSHOP_SCRIPT := preload("res://vessel/editor/workshop.gd")
 const WORKSHOP_RANGE := 40.0
 ## Compass directions (degrees) around the island for the town and jetties.
 const TOWN_ANGLE := 135.0
+## The public dry dock, a little along the shore from the town.
+const DRY_DOCK_ANGLE := 146.0
 const JETTIES := [
 	{"id": &"lighthouse_point", "name": "Lighthouse Point", "angle": 195.0},
 	{"id": &"northern_cove", "name": "Northern Cove", "angle": 300.0},
@@ -19,6 +21,9 @@ const JETTIES := [
 @onready var player: CharacterBody3D = $Player
 
 var dock: Node3D
+var dry_dock: Node3D
+## Which facility the workshop open right now belongs to.
+var workshop_facility: StringName = &"personal_dock"
 ## The player's boat in the water, if they have launched one.
 var player_boat: RigidBody3D
 var workshop: Node3D
@@ -52,6 +57,11 @@ func _ready() -> void:
 		var s: Dictionary = island.call(&"shore_site", j["angle"])
 		jetty.call(&"build", j["id"], j["name"], s["shore"], s["outward"], 18.0, j.get("fuel", false),
 				Callable(island, &"height_at"))
+	dry_dock = preload("res://world/marina/dry_dock.gd").new()
+	add_child(dry_dock)
+	var dd_site: Dictionary = island.call(&"shore_site", DRY_DOCK_ANGLE)
+	dry_dock.call(&"build", dd_site["shore"], dd_site["outward"], Callable(island, &"height_at"))
+	dry_dock.connect(&"used", func(): open_workshop(&"dry_dock"))
 	_add_town_signpost()
 	var beacon := preload("res://world/beacon.gd").new()
 	beacon.name = "JobBeacon"
@@ -110,6 +120,7 @@ func load_game() -> void:
 	Economy.from_dict(d.get("economy", {}))
 	Jobs.reset()
 	GameState.tutorial_done = bool(d.get("tutorial_done", false))
+	GameState.dry_dock_tutorial_done = bool(d.get("dry_dock_tutorial_done", false))
 	var design_data: Variant = d.get("design")
 	GameState.set_player_design(VesselDesign.from_dict(design_data) if design_data is Dictionary else null)
 	var b: Variant = d.get("boat")
@@ -145,6 +156,7 @@ func new_game() -> void:
 	Economy.reset()
 	Jobs.reset()
 	GameState.tutorial_done = false
+	GameState.dry_dock_tutorial_done = false
 	GameState.set_player_design(null)
 	await get_tree().create_timer(1.5).timeout
 	EventBus.notify.emit("Your boat parts have arrived. Open the workshop at the end of your dock (E) to build your first boat.")
@@ -189,7 +201,7 @@ func open_place(place_id: StringName) -> void:
 		&"harbour_office":
 			s = preload("res://ui/screens/info_screen.gd").new("Harbour Office",
 					"\"Welcome to the harbour. Mind the speed limit near the quay.\"", [
-				["Public dry dock", "Bigger boats need a bigger slipway. Bookings open soon."],
+				["Public dry dock", "A short way along the shore from the town quay, under the yellow crane. Build boats up to 3.25 m wide and 8.25 m long, $120 a visit. Bigger motors and cabin parts are at Marine Supplies."],
 				["Charts", "Harbour Town, Lighthouse Point, Northern Cove and Oyster Farm all have public jetties. Fuel at the town quay, Oyster Farm and your own dock."],
 				["Fishing", "Sardines and flathead in the shallows, snapper and kingfish further out, tuna only in deep water."],
 			])
@@ -209,16 +221,38 @@ func open_screen(s: CanvasLayer) -> void:
 		player.call(&"set_in_menu", false))
 
 
-func open_workshop() -> void:
+## The markers for a facility: where the workshop sits and where boats launch.
+func facility_site(facility_id: StringName) -> Marker3D:
+	return (dry_dock if facility_id == &"dry_dock" else dock).get(&"build_site")
+
+
+func facility_berth(facility_id: StringName) -> Marker3D:
+	return (dry_dock if facility_id == &"dry_dock" else dock).get(&"berth")
+
+
+## Open the boat workshop at your own dock or the public dry dock. Your boat
+## must be brought there first (if it is in the water), it must fit, and the
+## dry dock charges for each visit.
+func open_workshop(facility_id: StringName = &"personal_dock") -> void:
 	if workshop:
+		return
+	var facility: Dictionary = GameState.FACILITIES[facility_id]
+	if GameState.player_design and not GameState.design_fits(GameState.player_design, facility_id):
+		EventBus.notify.emit("Your boat is too big for %s. Take it to the public dry dock along the shore from Harbour Town." % facility["name"].to_lower())
 		return
 	if is_instance_valid(player_boat):
 		if player_boat.call(&"helm_occupant") != null:
 			return
-		var berth: Marker3D = dock.get(&"berth")
+		var berth := facility_berth(facility_id)
 		if player_boat.global_position.distance_to(berth.global_position) > WORKSHOP_RANGE:
-			EventBus.notify.emit("Bring your boat back to your berth to work on it.")
+			EventBus.notify.emit("Bring your boat here to work on it." if facility_id == &"dry_dock"
+					else "Bring your boat back to your berth to work on it.")
 			return
+	var fee: int = facility.get("fee", 0)
+	if fee > 0 and not Economy.spend(fee, "Hire of the %s" % facility["name"].to_lower()):
+		EventBus.notify.emit("The dry dock costs $%d a visit. You have $%d." % [fee, Economy.balance])
+		return
+	if is_instance_valid(player_boat):
 		# The boat comes out of the water while you work on it.
 		player_boat.queue_free()
 		player_boat = null
@@ -228,16 +262,22 @@ func open_workshop() -> void:
 		design = VesselDesign.from_dict(GameState.player_design.to_dict())
 	else:
 		design.design_name = "My first tinny"
+	workshop_facility = facility_id
 	workshop = WORKSHOP_SCRIPT.new()
 	workshop.name = "Workshop"
 	add_child(workshop)
-	var site: Marker3D = dock.get(&"build_site")
-	workshop.global_transform = site.global_transform
+	workshop.global_transform = facility_site(facility_id).global_transform
 	workshop.connect(&"closed", _on_workshop_closed)
 	workshop.connect(&"launch_requested", _on_launch_requested)
 	player.call(&"set_in_menu", true)
-	workshop.call(&"open", design, GameState.FACILITIES[&"personal_dock"],
-			not GameState.tutorial_done)  # also picks up an unfinished build
+	if fee > 0:
+		EventBus.notify.emit("The dry dock is yours until you launch: $%d paid." % fee)
+	# The first-boat tutorial (which also picks up an unfinished first build)
+	# is only at your own dock; the dry dock has its own short guide.
+	if facility_id == &"dry_dock" and not GameState.dry_dock_tutorial_done:
+		workshop.call(&"open", design, facility, false, DryDockGuide.steps(), &"dry_dock_tutorial_done")
+	else:
+		workshop.call(&"open", design, facility, not GameState.tutorial_done and facility_id == &"personal_dock")
 
 
 ## Close without launching: the design is kept, and launched if it can float.
@@ -250,7 +290,7 @@ func _on_workshop_closed() -> void:
 		return
 	GameState.set_player_design(design)
 	if (VesselBuilder.analyse(design)["problems"] as Array).is_empty():
-		_spawn_player_boat(design)
+		_spawn_player_boat(design, workshop_facility)
 	else:
 		EventBus.notify.emit("Your unfinished boat stays in the workshop until it is ready to launch.")
 
@@ -261,11 +301,11 @@ func _on_launch_requested(design: VesselDesign) -> void:
 	workshop.call(&"close")
 	workshop = null
 	player.call(&"set_in_menu", false)
-	_spawn_player_boat(design)
+	_spawn_player_boat(design, workshop_facility)
 	EventBus.notify.emit("\"%s\" is in the water, tied up alongside. Step aboard, walk to the driver's seat and press E. Harbour Town is marked on the compass at the top of the screen." % design.design_name)
 
 
-func _spawn_player_boat(design: VesselDesign) -> void:
+func _spawn_player_boat(design: VesselDesign, facility_id: StringName = &"personal_dock") -> void:
 	var problems: Array[String] = []
 	player_boat = VesselBuilder.build(design, problems)
 	if player_boat == null:
@@ -273,7 +313,7 @@ func _spawn_player_boat(design: VesselDesign) -> void:
 		return
 	add_child(player_boat)
 	player_boat.add_to_group(&"player_boat")
-	var at := (dock.get(&"berth") as Marker3D).global_transform
+	var at := facility_berth(facility_id).global_transform
 	# On the water as it is right now, not where calm water would be, so the
 	# boat does not drop in from a crest or get buried by one.
 	at.origin.y = Waves.height_at(at.origin.x, at.origin.z) + VesselBuilder.float_height(player_boat.get(&"stats"))
