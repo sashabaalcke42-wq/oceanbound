@@ -90,6 +90,15 @@ func _refresh_stats() -> void:
 		lines.append("Top speed about %.0f knots" % est["top_speed_kn"])
 		var lean: float = est["lean_deg"]
 		lines.append("Balance: level" if absf(lean) < 0.5 else "Balance: leans %.1f° %s" % [absf(lean), "right" if lean > 0.0 else "left"])
+		var tail: float = est["tail_heavy"]
+		if tail > VesselBuilder.TAIL_HEAVY_WARNING:
+			lines.append("Front to back: heavy at the back")
+		elif tail > 0.12:
+			lines.append("Front to back: a little heavy at the back")
+		elif tail < -0.12:
+			lines.append("Front to back: heavy at the front")
+		else:
+			lines.append("Front to back: even")
 	if not st.is_empty():
 		lines.append("Fuel %.0f L, seats %d" % [st["fuel_capacity"], st["seats"]])
 	for p: String in a["problems"]:

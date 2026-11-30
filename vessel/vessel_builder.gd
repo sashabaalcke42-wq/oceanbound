@@ -4,6 +4,9 @@ class_name VesselBuilder
 ## worked out from the blocks. Every boat in the game goes through here.
 
 const CELL := VesselDesign.CELL
+## How far the loaded weight may sit behind the middle of the hull's
+## buoyancy, as a share of the boat's length, before the workshop warns.
+const TAIL_HEAVY_WARNING := 0.26
 ## Outboards, in the block's own frame: the motor swings about its shaft, and
 ## a tiller outboard's handle ends here. The driver's seat must be within
 ## TILLER_REACH of the handle (measured flat).
@@ -465,6 +468,19 @@ static func analyse(design: VesselDesign) -> Dictionary:
 	buoy_x /= maxf(vol_sum, 0.0001)
 	var com_x: float = (stats["center_of_mass"].x * stats["mass"] + stats["helm_position"].x * 80.0) / loaded
 	var beam: float = maxf(stats["beam"], CELL)
+
+	# Front-to-back balance the same way: an outboard is the heaviest thing
+	# aboard and hangs off the stern, so a boat with nothing to balance it
+	# rides bow up and rears up off waves at speed.
+	var buoy_z := 0.0
+	for col: Dictionary in stats["columns"]:
+		buoy_z += (col["pos"] as Vector3).z * col["volume"]
+	buoy_z /= maxf(vol_sum, 0.0001)
+	var driver_z: float = stats["helm_position"].z if stats["has_helm"] else stats["center_of_mass"].z
+	var com_z: float = (stats["center_of_mass"].z * stats["mass"] + driver_z * 80.0) / loaded
+	var tail_heavy := (com_z - buoy_z) / maxf(stats["length"], CELL)
+	if tail_heavy > TAIL_HEAVY_WARNING:
+		warnings.append("It's heavy at the back, so the bow will rear up off waves. Move the fuel tank or seats forward.")
 	var metacentre := beam * beam / (12.0 * maxf(draft, 0.02))
 	var lean_deg := rad_to_deg(atan((com_x - buoy_x) / metacentre))
 	if absf(lean_deg) > 3.0:
@@ -505,6 +521,7 @@ static func analyse(design: VesselDesign) -> Dictionary:
 		"draft": draft,
 		"freeboard": freeboard,
 		"lean_deg": lean_deg,
+		"tail_heavy": tail_heavy,
 		"top_speed_kn": top * 1.944,
 	}
 	return out
