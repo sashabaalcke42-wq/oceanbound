@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cabin_roof"
+display_name = "Cabin roof"
+description = "A thin, light fibreglass panel for cabin roofs, decks and hatch covers. It does not float the boat: hull blocks do that. Turn it with R, T and G."
+shape = 5
+mass_kg = 0.3
+price = 10
+default_color = Color(0.94, 0.94, 0.92, 1)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_fibreglass_v_stem"
+display_name = "Fibreglass hull, V stem"
+description = "The very tip of a V bow, pointed from above and below. Turn it with R, T and G."
+shape = 8
+mass_kg = 0.07
+price = 15
+default_color = Color(0.96, 0.96, 0.94, 1)
+buoyant = true

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_aluminium_v_keel"
+display_name = "Aluminium hull, V keel"
+description = "A V-bottom section with the keel along its bottom middle. A row of them down the centreline makes a deep-V hull. Turn it with R, T and G."
+shape = 6
+mass_kg = 0.3
+price = 12
+default_color = Color(0.72, 0.74, 0.77, 1)
+buoyant = true

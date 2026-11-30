@@ -3,7 +3,32 @@ extends Resource
 ## Definition of one kind of building block. One .tres file per block in
 ## res://data/blocks/. Adding a block type means adding a file here, not code.
 
-enum Shape { CUBE, WEDGE, CORNER, INNER_CORNER }
+enum Shape {
+	CUBE, WEDGE, CORNER, INNER_CORNER,
+	## The bottom half of the cell: half-height steps, floors and decks.
+	SLAB,
+	## A thin plate along the bottom of the cell: decks, floors, thin sides
+	## and cabin roofs.
+	PLATE,
+	## A V-bottom section: the keel runs along the bottom middle and the
+	## sides rise to the full width at the top.
+	V_KEEL,
+	## Where the keel rises to the stem: a V-bottom at the back that sweeps
+	## up to the top of the front edge.
+	V_BOW,
+	## The very tip of a V bow, pointed from above as well as below.
+	V_STEM,
+	## A slope rounded like a bilge: a quarter-round from the bottom front
+	## up to the top back.
+	ROUND,
+	## Where two rounded slopes meet at a corner.
+	ROUND_CORNER,
+	## A strip half a cell wide down the middle: keels and skegs.
+	FIN,
+	## A thin plate leaning back from the bottom front to the top back:
+	## windscreens and raked cabin fronts.
+	RAKED_PLATE,
+}
 enum Category { STRUCTURE, PROPULSION, EQUIPMENT, DECORATION }
 
 @export var id: StringName

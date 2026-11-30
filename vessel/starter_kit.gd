@@ -44,7 +44,7 @@ static func tutorial_steps() -> Array[Dictionary]:
 		},
 		{
 			"title": "Shape the bow",
-			"hint": "Angled hull blocks make the bow rise out of the water. Press R and T to turn a block until it matches the outline.",
+			"hint": "Angled hull blocks make the bow rise out of the water. Turn a block with R (spin), T (tip towards you) and G (roll) until it matches the outline.",
 			"block": &"hull_aluminium_wedge",
 			"covers": func(e: Dictionary) -> bool: return e["id"] == &"hull_aluminium_wedge",
 		},

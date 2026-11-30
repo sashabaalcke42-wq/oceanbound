@@ -113,6 +113,7 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 	var point_masses: Array = []  # [mass, position]
 	var columns := {}  # Vector2i -> {vol, x, z, bottom, top, area}
 	var hull_cells := {}  # Vector3i -> fill fraction (1 cube, 0.5 wedge)
+	var bottom_gaps := {}  # Vector3i -> how far up a shaped cell's underside is
 	var waterplane := {}  # Vector2i (single cell) -> true
 	var engines: Array[Dictionary] = []
 	var fuel := 0.0
@@ -191,7 +192,9 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 				# A shaped block only partly fills its cells.
 				var fills := BlockShapes.cell_fill(def)
 				for o: Vector3i in fills:
-					hull_cells[entry["cell"] + Orientations.rotate_cell(entry["rot"], o)] = fills[o]
+					var c: Vector3i = entry["cell"] + Orientations.rotate_cell(entry["rot"], o)
+					hull_cells[c] = fills[o]
+					bottom_gaps[c] = BlockShapes.bottom_gap(def, entry["rot"], o)
 
 	# Air enclosed by the hull (inside an open boat, below the gunwale) floats
 	# the boat as much as the hull itself does.
@@ -201,7 +204,7 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 		buoyant_cells[c] = 1.0
 	for c: Vector3i in buoyant_cells:
 		var cell_vol: float = CELL * CELL * CELL * buoyant_cells[c]
-		var key := Vector2i(floori(c.x / float(COLUMN_GROUP)), floori(c.z / float(COLUMN_GROUP)))
+		var key := Vector2i(_column_x(c.x), floori(c.z / float(COLUMN_GROUP)))
 		var p := Vector3(c) * CELL
 		if not columns.has(key):
 			columns[key] = {"vol": 0.0, "x": 0.0, "z": 0.0, "bottom": INF, "top": -INF, "cells": {}}
@@ -209,7 +212,7 @@ static func compute_stats(design: VesselDesign) -> Dictionary:
 		col["vol"] += cell_vol
 		col["x"] += p.x * cell_vol
 		col["z"] += p.z * cell_vol
-		col["bottom"] = minf(col["bottom"], p.y - CELL * 0.5)
+		col["bottom"] = minf(col["bottom"], p.y - CELL * 0.5 + bottom_gaps.get(c, 0.0))
 		col["top"] = maxf(col["top"], p.y + CELL * 0.5)
 		col["cells"][Vector2i(c.x, c.z)] = true
 		waterplane[Vector2i(c.x, c.z)] = true
@@ -397,6 +400,14 @@ static func _collision_boxes(design: VesselDesign) -> Array[AABB]:
 		var lo := Vector3(c) * CELL - Vector3.ONE * CELL * 0.5
 		out.append(AABB(lo, Vector3(end.x - c.x + 1, 1, 1) * CELL))
 	return out
+
+
+static func _column_x(x: int) -> int:
+	# Grouped in pairs out from the centreline, with the middle row on its
+	# own, so a boat built evenly about the middle floats evenly too.
+	if x == 0:
+		return 0
+	return signi(x) * ((absi(x) + 1) / COLUMN_GROUP)
 
 
 ## How high above sea level to put a boat's origin so it starts out floating

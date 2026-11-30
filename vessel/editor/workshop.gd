@@ -6,8 +6,11 @@ extends Node3D
 ## editing live in DesignEditor; the panels live in workshop_ui.gd.
 ##
 ## Mouse: left click places (drag for a rectangle), right click removes,
-## right-drag orbits, wheel zooms. Keys: R rotates, T tilts, X switches
-## between building and deleting, Ctrl+Z / Ctrl+Y undo and redo, Esc closes.
+## right-drag orbits, wheel zooms. Keys: R spins the piece flat, T tips it
+## towards you, G rolls it sideways (Shift turns each the other way), Q picks
+## up the piece and angle under the mouse, X switches between building and
+## deleting, Ctrl+Z / Ctrl+Y undo and redo, Esc closes. Tipping and rolling
+## go by where the camera is looking, so "towards you" is always towards you.
 ##
 ## The ghost under the mouse is the real piece, at the angle it will go in:
 ## green if it fits, red if not. In delete mode the ghost is the piece (or,
@@ -27,20 +30,14 @@ const COLORS: Array[Color] = [
 	Color(0.2, 0.42, 0.25), Color(0.95, 0.75, 0.15), Color(0.12, 0.12, 0.13),
 ]
 
-# Tilts the player can cycle through with T: which way the block's top faces.
-var _tilts: Array[Basis] = [
-	Basis(),
-	Basis(Vector3.RIGHT, PI * 0.5), Basis(Vector3.RIGHT, PI),
-	Basis(Vector3.RIGHT, -PI * 0.5), Basis(Vector3.FORWARD, PI * 0.5),
-	Basis(Vector3.FORWARD, -PI * 0.5),
-]
 
 var editor: DesignEditor
 var facility: Dictionary
 var selected_block: StringName = &"hull_aluminium"
 var color_index := 0
-var yaw_steps := 0
-var tilt_index := 0
+## The angle the next piece goes in at. Each key turns it a quarter turn
+## about one axis, so every one of the 24 angles is a few presses away.
+var piece_basis := Basis()
 ## Left click removes pieces instead of placing them.
 var delete_mode := false
 
@@ -152,7 +149,39 @@ func close() -> void:
 
 
 func current_rot() -> int:
-	return Orientations.index_of(Basis(Vector3.UP, yaw_steps * PI * 0.5) * _tilts[tilt_index])
+	return Orientations.index_of(piece_basis)
+
+
+## Turn the next piece a quarter turn about a grid axis.
+func turn_piece(axis: Vector3, reverse := false) -> void:
+	var b := Basis(axis, PI * 0.5 * (-1.0 if reverse else 1.0)) * piece_basis
+	piece_basis = Orientations.basis(Orientations.index_of(b))
+	_ghost_key = ""
+	_update_ghost()
+
+
+## The grid axis nearest the camera's own right (for tipping towards you)
+## or its view direction along the floor (for rolling sideways).
+func _camera_axis(right: bool) -> Vector3:
+	var v := Vector3.RIGHT if _camera == null else (_camera.global_basis.x if right else -_camera.global_basis.z)
+	v.y = 0.0
+	if absf(v.x) >= absf(v.z):
+		return Vector3(signf(v.x) if v.x != 0.0 else 1.0, 0, 0)
+	return Vector3(0, 0, signf(v.z))
+
+
+## Take the piece under the mouse, at its angle, as the next one to place.
+func pick_hovered() -> bool:
+	if not _hover_has_block:
+		return false
+	var e := editor.entry_at(_hover_block)
+	if e.is_empty():
+		return false
+	piece_basis = Orientations.basis(e["rot"])
+	select_block(e["id"])
+	_ghost_key = ""
+	_update_ghost()
+	return true
 
 
 func current_color() -> Color:
@@ -287,9 +316,15 @@ func _on_key(e: InputEventKey) -> void:
 	elif e.is_command_or_control_pressed() and e.keycode == KEY_Y:
 		editor.redo()
 	elif e.keycode == KEY_R:
-		yaw_steps = (yaw_steps + 1) % 4
+		turn_piece(Vector3.UP, e.shift_pressed)
 	elif e.keycode == KEY_T:
-		tilt_index = (tilt_index + 1) % _tilts.size()
+		# Tip the top towards the camera.
+		turn_piece(_camera_axis(true), e.shift_pressed)
+	elif e.keycode == KEY_G:
+		# Roll it over sideways, as seen from the camera.
+		turn_piece(_camera_axis(false), e.shift_pressed)
+	elif e.keycode == KEY_Q:
+		pick_hovered()
 	elif e.keycode == KEY_X:
 		set_delete_mode(not delete_mode)
 	elif e.keycode == KEY_C:
@@ -504,11 +539,7 @@ func _enter_step() -> void:
 	# Match the blueprint's rotation for this block so the first try fits.
 	for bp in blueprint.blocks:
 		if bp["id"] == selected_block and (s["covers"] as Callable).call(bp):
-			for t in _tilts.size():
-				for y in 4:
-					if Orientations.index_of(Basis(Vector3.UP, y * PI * 0.5) * _tilts[t]) == bp["rot"]:
-						tilt_index = t
-						yaw_steps = y
+			piece_basis = Orientations.basis(bp["rot"])
 			break
 	_update_outline()
 

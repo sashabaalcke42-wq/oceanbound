@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_fibreglass_v_bow"
+display_name = "Fibreglass hull, V forefoot"
+description = "Where a V keel sweeps up to the bow: V-shaped at the back, rising to the top of the front edge. Turn it with R, T and G."
+shape = 7
+mass_kg = 0.13
+price = 17
+default_color = Color(0.96, 0.96, 0.94, 1)
+buoyant = true
