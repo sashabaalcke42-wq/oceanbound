@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_fibreglass_long_inner_corner_l"
+display_name = "Fibreglass hull, long inside corner (left)"
+description = "Fills the inside of a corner where a long slope meets a short one, on the left. Turn it with R, T and G."
+shape = 3
+size = Vector3i(1, 1, 2)
+mass_kg = 0.67
+price = 39
+default_color = Color(0.96, 0.96, 0.94, 1)
+buoyant = true

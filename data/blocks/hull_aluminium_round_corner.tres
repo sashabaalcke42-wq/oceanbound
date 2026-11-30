@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_aluminium_round_corner"
+display_name = "Aluminium hull, rounded corner"
+description = "Where two rounded edges meet at a corner. Turn it with R, T and G."
+shape = 10
+mass_kg = 0.33
+price = 12
+default_color = Color(0.72, 0.74, 0.77, 1)
+buoyant = true

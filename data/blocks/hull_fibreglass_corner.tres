@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"hull_fibreglass_corner"
 display_name = "Fibreglass hull, corner"
-description = "Slopes down two ways at once, for the corners of a bow or transom. Turn it with R and T."
+description = "Slopes down two ways at once, for the corners of a bow or transom. Turn it with R, T and G."
 shape = 2
 size = Vector3i(1, 1, 1)
 mirror = false

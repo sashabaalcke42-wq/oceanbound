@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"hull_fibreglass_long_wedge"
 display_name = "Fibreglass hull, long slope"
-description = "A gentler slope over two cells, for a long, fine bow. Turn it with R and T."
+description = "A gentler slope over two cells, for a long, fine bow. Turn it with R, T and G."
 shape = 1
 size = Vector3i(1, 1, 2)
 mirror = false

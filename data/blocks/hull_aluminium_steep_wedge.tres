@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_aluminium_steep_wedge"
+display_name = "Aluminium hull, steep angle"
+description = "A steep slope two cells high, for a raked stem or flared topsides. Turn it with R, T and G."
+shape = 1
+size = Vector3i(1, 2, 1)
+mass_kg = 0.6
+price = 17
+default_color = Color(0.72, 0.74, 0.77, 1)
+buoyant = true

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_aluminium_plate"
+display_name = "Aluminium hull, thin plate"
+description = "A thin sheet along one face of the cell, for decks, floors and thin hull sides. Air sealed under a deck still floats the boat. Turn it with R, T and G."
+shape = 5
+mass_kg = 0.12
+price = 9
+default_color = Color(0.72, 0.74, 0.77, 1)
+buoyant = true

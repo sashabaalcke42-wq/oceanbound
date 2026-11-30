@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"hull_fibreglass_inner_corner"
 display_name = "Fibreglass hull, inner corner"
-description = "Fills the inside of a corner where two slopes meet. Turn it with R and T."
+description = "Fills the inside of a corner where two slopes meet. Turn it with R, T and G."
 shape = 3
 size = Vector3i(1, 1, 1)
 mirror = false

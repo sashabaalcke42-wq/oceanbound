@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hull_fibreglass_keel_strip"
+display_name = "Fibreglass hull, keel strip"
+description = "A strip half a cell wide, for a keel or skeg along the bottom. Turn it with R, T and G."
+shape = 11
+mass_kg = 0.2
+price = 20
+default_color = Color(0.96, 0.96, 0.94, 1)
+buoyant = true

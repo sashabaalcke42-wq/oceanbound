@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cabin_raked_panel"
+display_name = "Cabin raked front"
+description = "A light panel leaning back, for a raked cabin front or the slope of a wheelhouse. It does not float the boat. Turn it with R, T and G."
+shape = 12
+mass_kg = 0.6
+price = 16
+default_color = Color(0.94, 0.94, 0.92, 1)
