@@ -40,6 +40,11 @@ const DEFAULT_PROFILE := {
 	"yaw_damping": 1.6,
 	"yaw_damping_per_ms": 0.55,
 	"pitch_damping": 1.2,
+	## Pitching is damped harder the faster the hull runs, as it does for a
+	## real planing hull: the water rushing under the bottom resists the bow
+	## rising or falling. A boat with its engine's weight at the stern would
+	## otherwise rear up off every wave it meets at speed.
+	"pitch_damping_per_ms": 0.3,
 	## Rolling is damped harder: the flat bottom and chines of a real hull
 	## resist it strongly, so a boat landing off a wave askew settles back.
 	"roll_damping": 2.6,
@@ -444,7 +449,7 @@ func _physics_process(delta: float) -> void:
 	# by the boat's own inertia so it behaves the same for any size of boat.
 	var w_local := xf.basis.inverse() * angular_velocity
 	var damp := Vector3(
-		-profile["pitch_damping"] * inertia.x * w_local.x,
+		-(profile["pitch_damping"] + profile["pitch_damping_per_ms"] * absf(v_local.z)) * inertia.x * w_local.x,
 		-(profile["yaw_damping"] + profile["yaw_damping_per_ms"] * absf(v_local.z)) * inertia.y * w_local.y,
 		-profile["roll_damping"] * inertia.z * w_local.z)
 	# A little even in the air, so a boat that leaves a wave does not keep

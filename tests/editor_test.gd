@@ -121,6 +121,16 @@ func _ready() -> void:
 	var la := VesselBuilder.analyse(launch)
 	_check((la["problems"] as Array).is_empty(), "the cabin launch has no problems %s" % [la["problems"]])
 	_check((la["warnings"] as Array).is_empty(), "the cabin launch has no warnings %s" % [la["warnings"]])
+	# Two big outboards on a short hull with nothing up front to balance them.
+	var stern_heavy := StarterKit.blueprint()
+	for e in stern_heavy.blocks.duplicate():
+		if e["id"] == &"outboard_15hp":
+			var cell: Vector3i = e["cell"]
+			stern_heavy.blocks.erase(e)
+			stern_heavy.add_block(&"outboard_90hp_remote", cell, e.get("rot", 0))
+	var sh := VesselBuilder.analyse(stern_heavy)
+	print("stern-heavy tinny: %.2f of its length behind the middle, %.0f kg" % [sh["estimates"]["tail_heavy"], sh["stats"]["mass"]])
+	_check((sh["warnings"] as Array).any(func(t): return "heavy at the back" in t), "a 90 hp on the tinny warns it's heavy at the back")
 	_check(la["stats"]["fuel_capacity"] >= 60.0, "the big tank holds 60 L")
 	_check(la["estimates"]["top_speed_kn"] > 15.0, "the 90 hp launch is quick (%.0f kn)" % la["estimates"]["top_speed_kn"])
 	var dd: Dictionary = GameState.FACILITIES[&"dry_dock"]
