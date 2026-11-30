@@ -263,10 +263,19 @@ func _on_mouse_button(e: InputEventMouseButton) -> void:
 					editor.remove_at(_hover_block)
 				_rmb_down_at = null
 				_orbiting = false
+		# The wheel over a panel scrolls the panel (the block list), not the
+		# camera, even once the list has reached its end.
 		MOUSE_BUTTON_WHEEL_UP:
-			_cam_dist = maxf(_cam_dist * 0.9, 2.0)
+			if not _over_panel():
+				_cam_dist = maxf(_cam_dist * 0.9, 2.0)
 		MOUSE_BUTTON_WHEEL_DOWN:
-			_cam_dist = minf(_cam_dist * 1.1, 30.0)
+			if not _over_panel():
+				_cam_dist = minf(_cam_dist * 1.1, 30.0)
+
+
+func _over_panel() -> bool:
+	var hovered := get_viewport().gui_get_hovered_control()
+	return hovered != null and hovered != _ui
 
 
 func _on_key(e: InputEventKey) -> void:

@@ -258,10 +258,14 @@ func _drive() -> void:
 	boat.set(&"engine_flood", 0.0)
 	boat.set(&"hydrolocked", false)
 	boat.call(&"set_engine_running", true)
-	for i in 60:
+	for i in 12:
+		boat.call(&"_update_flood", true, step)
+	var dip: float = boat.get(&"engine_flood")
+	_check(dip < 0.03, "a quick dip barely wets the engine (%d%%)" % roundi(dip * 100.0))
+	for i in 78:
 		boat.call(&"_update_flood", true, step)
 	var f: float = boat.get(&"engine_flood")
-	_check(f > 0.3 and f < 0.5 and boat.get(&"engine_running"), "a second under water floods the engine %d%% but it keeps running" % roundi(f * 100.0))
+	_check(f > 0.3 and f < 0.5 and boat.get(&"engine_running"), "a second and a half under water floods the engine %d%% but it keeps running" % roundi(f * 100.0))
 	boat.set(&"_misfire", 0.0)
 	_check(boat.call(&"engine_power") < 0.8, "a flooded engine loses power")
 	for i in 120:
@@ -413,6 +417,16 @@ func _capsize_and_right() -> void:
 	right.interact(player)
 	_check(boat.global_basis.y.y > 0.99 and boat.get(&"water_l") > 0.0, "rolled upright, swamped")
 	boat.set(&"water_l", 0.0)
+	# At the helm when she goes over: thrown clear, not left standing in the hull.
+	player.call(&"take_helm", boat)
+	boat.global_transform = Transform3D(Basis(Vector3.FORWARD, PI * 0.6), boat.global_position)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var off: Vector3 = player.global_position - boat.global_position
+	off.y = 0.0
+	_check(player.get(&"state") != 1 and player.call(&"current_boat") == null and off.length() > 1.0,
+			"a boat rolling over throws the driver clear (%.1f m away)" % off.length())
+	boat.global_transform = Transform3D(Basis.IDENTITY, boat.global_position)
 	_wait = 5
 
 
