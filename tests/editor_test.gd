@@ -204,6 +204,38 @@ func _ready() -> void:
 		for mat in ["aluminium", "fibreglass"]:
 			var bid := StringName("hull_%s_%s" % [mat, id])
 			_check(BlockLibrary.get_block(bid) != null and str(market.get(&"stock")).contains(String(bid)), "%s is sold" % bid)
+	# The conventional hull pieces: each sold, modelled, and floating by its
+	# real volume.
+	var fills := {&"half": 0.5, &"plate": BlockShapes.PLATE, &"v_keel": 0.5, &"v_bow": 1.0 / 3.0,
+			&"v_stem": 1.0 / 6.0, &"round": PI / 4.0, &"round_corner": 2.0 / 3.0, &"keel_strip": 0.5,
+			&"steep_wedge": 1.0, &"extra_long_wedge": 1.5, &"long_inner_corner_l": 5.0 / 3.0,
+			&"long_inner_corner_r": 5.0 / 3.0, &"long_v_bow": 2.0 / 3.0}
+	for suffix in fills:
+		for mat in ["aluminium", "fibreglass"]:
+			var bid := StringName("hull_%s_%s" % [mat, suffix])
+			var def := BlockLibrary.get_block(bid)
+			_check(def != null and str(market.get(&"stock")).contains(String(bid)), "%s is sold" % bid)
+			if def == null:
+				continue
+			var one := VesselDesign.new()
+			one.add_block(bid, Vector3i.ZERO)
+			_check(VesselBuilder.mesh_for(one).get_surface_count() > 0, "%s has a model" % bid)
+			if mat == "aluminium":
+				var total := 0.0
+				var fl: Dictionary = fill_of.call(bid)
+				for k in fl:
+					total += fl[k]
+				_check(absf(total - fills[suffix]) < 0.05, "%s fills %.2f of a cell (%.2f)" % [suffix, total, fills[suffix]])
+	for id in [&"cabin_roof", &"cabin_angled_panel", &"cabin_raked_panel", &"windscreen"]:
+		_check(BlockLibrary.get_block(id) != null and str(market.get(&"stock")).contains(String(id)), "%s is sold" % id)
+	var keel := BlockLibrary.get_block(&"hull_aluminium_v_keel")
+	_check(absf(BlockShapes.bottom_gap(keel, 0, Vector3i.ZERO) / BlockShapes.CELL - 0.5) < 0.1, "a V keel's underside sits half a cell up on average")
+	_check(BlockShapes.bottom_gap(BlockLibrary.get_block(&"hull_aluminium_wedge"), 0, Vector3i.ZERO) < 0.001, "a wedge sitting on its flat bottom has no gap")
+	var runabout := VesselBuilder.analyse(DevDesigns.v_hull_runabout())
+	_check((runabout["problems"] as Array).is_empty() and (runabout["warnings"] as Array).is_empty(),
+			"a V-hull runabout built from them is ready to launch %s %s" % [runabout["problems"], runabout["warnings"]])
+	_check(GameState.design_fits(DevDesigns.v_hull_runabout(), &"personal_dock"), "and it fits your own dock")
+
 	# A bow of corners and slopes still floats and builds.
 	var shaped := StarterKit.blueprint()
 	var shaped_stats := VesselBuilder.compute_stats(shaped)

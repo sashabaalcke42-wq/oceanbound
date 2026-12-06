@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"hull_fibreglass_long_corner_r"
 display_name = "Fibreglass hull, long corner (right)"
-description = "A corner stretched over two cells, to finish a long slope on the right. Turn it with R and T."
+description = "A corner stretched over two cells, to finish a long slope on the right. Turn it with R, T and G."
 shape = 2
 size = Vector3i(1, 1, 2)
 mirror = true

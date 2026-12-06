@@ -87,3 +87,64 @@ static func cabin_launch() -> VesselDesign:
 	d.add_block(&"fuel_tank_60l", Vector3i(-1, 1, 6))
 	d.add_block(&"outboard_90hp_remote", Vector3i(0, -2, Z_STERN + 1))
 	return d
+
+
+## A 4.5 m fibreglass V-hull runabout built from the conventional hull
+## pieces: a V keel down the middle, long angles for the deadrise, a raked
+## bow, a deck plate floor and a windscreen. Bow is towards -Z.
+static func v_hull_runabout() -> VesselDesign:
+	var d := VesselDesign.new()
+	d.design_name = "V-hull runabout"
+	var hull := &"hull_fibreglass"
+	var flat := Orientations.index_of(Basis.IDENTITY)
+	var bow_rot := Orientations.index_of(Basis(Vector3.FORWARD, PI))
+	# A long angle lying across the boat, flat on top, its full face inboard
+	# and its slope rising outboard: the bottom of the V on each side.
+	var dead_rise_r := _orient(Vector3.BACK, Vector3.LEFT, Vector3.UP, Vector3.DOWN)
+	var dead_rise_l := _orient(Vector3.BACK, Vector3.RIGHT, Vector3.UP, Vector3.DOWN)
+	for z in range(-4, 8):
+		d.add_block(&"hull_fibreglass_v_keel", Vector3i(0, 0, z), flat)
+		d.add_block(hull, Vector3i(0, 1, z))
+		d.add_block(&"hull_fibreglass_long_wedge", Vector3i(2, 1, z), dead_rise_r)
+		d.add_block(&"hull_fibreglass_long_wedge", Vector3i(-2, 1, z), dead_rise_l)
+		d.add_block(&"hull_fibreglass_long_wedge", Vector3i(4, 2, z), dead_rise_r)
+		d.add_block(&"hull_fibreglass_long_wedge", Vector3i(-4, 2, z), dead_rise_l)
+		for y in [3, 4]:
+			d.add_block(hull, Vector3i(-4, y, z))
+			d.add_block(hull, Vector3i(4, y, z))
+		if z < 2:
+			for x in range(-2, 3):
+				d.add_block(&"hull_fibreglass_plate", Vector3i(x, 2, z))
+	# The bow: the keel sweeps up into raked bow sections, capped by a deck.
+	d.add_block(&"hull_fibreglass_v_bow", Vector3i(0, 0, -5), flat)
+	for x in range(-2, 3):
+		d.add_block(&"hull_fibreglass_wedge", Vector3i(x, 1, -5), bow_rot)
+	for x in range(-4, 5):
+		d.add_block(&"hull_fibreglass_wedge", Vector3i(x, 2, -5), bow_rot)
+		for y in [3, 4]:
+			d.add_block(hull, Vector3i(x, y, -5))
+	# Transom.
+	d.add_block(hull, Vector3i(0, 0, 8))
+	for x in range(-2, 3):
+		d.add_block(hull, Vector3i(x, 1, 8))
+	for y in [2, 3, 4]:
+		for x in range(-4, 5):
+			d.add_block(hull, Vector3i(x, y, 8))
+	for x in range(-2, 3):
+		d.add_block(&"windscreen", Vector3i(x, 3, 1), flat)
+	d.add_block(&"seat_helm", Vector3i(-1, 2, 3))
+	d.add_block(&"bench_seat", Vector3i(1, 2, 3))
+	for x in range(-2, 3):
+		d.add_block(&"bench_seat", Vector3i(x, 2, 7))
+	d.add_block(&"fuel_tank_60l", Vector3i(0, 2, 5))
+	d.add_block(&"outboard_40hp_remote", Vector3i(0, -1, 9))
+	return d
+
+
+## The orientation that turns local direction `a` to `a_to` and `b` to `b_to`.
+static func _orient(a: Vector3, a_to: Vector3, b: Vector3, b_to: Vector3) -> int:
+	for i in Orientations.count():
+		var o := Orientations.basis(i)
+		if (o * a).is_equal_approx(a_to) and (o * b).is_equal_approx(b_to):
+			return i
+	return 0

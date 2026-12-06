@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"hull_fibreglass_wedge"
 display_name = "Fibreglass hull, angled"
-description = "A sloped fibreglass block for bows and chines. Turn it with R and T."
+description = "A sloped fibreglass block for bows and chines. Turn it with R, T and G."
 shape = 1
 mass_kg = 0.3
 price = 22

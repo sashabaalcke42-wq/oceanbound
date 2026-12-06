@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BlockDef" format=3]
+
+[ext_resource type="Script" path="res://vessel/blocks/block_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"windscreen"
+display_name = "Windscreen"
+description = "A raked glass windscreen for a console or cabin front. Turn it with R, T and G."
+shape = 12
+mass_kg = 0.9
+price = 30
+default_color = Color(0.32, 0.46, 0.55, 1)

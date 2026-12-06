@@ -76,6 +76,22 @@ func _place_some() -> void:
 		cells.append(Vector3i(x, 0, 0))
 	ed.place_many(&"hull_aluminium", cells, 0)
 	_ws().call(&"select_block", &"hull_aluminium_wedge")
+	# Spin, tip and roll reach every one of the 24 angles, and each key
+	# undoes itself with Shift.
+	var ws := _ws()
+	var seen := {}
+	for a in 4:
+		for b in 4:
+			for c in 4:
+				seen[ws.call(&"current_rot")] = true
+				ws.call(&"turn_piece", Vector3.UP)
+			ws.call(&"turn_piece", Vector3.RIGHT)
+		ws.call(&"turn_piece", Vector3.BACK)
+	_check(seen.size() == 24, "spin, tip and roll reach all 24 angles (%d)" % seen.size())
+	var before: int = ws.call(&"current_rot")
+	ws.call(&"turn_piece", Vector3.RIGHT)
+	ws.call(&"turn_piece", Vector3.RIGHT, true)
+	_check(ws.call(&"current_rot") == before, "Shift turns a piece back the other way")
 	_wait = 10
 
 

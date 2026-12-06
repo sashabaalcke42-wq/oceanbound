@@ -236,7 +236,7 @@ func _build_bottom_bar() -> void:
 	launch.add_theme_color_override(&"font_color", Color(0.55, 1.0, 0.65))
 	_button(row, "Close", func(): workshop.call(&"close"))
 	var help := Label.new()
-	help.text = "Left click: place, or in Delete mode remove (drag for a rectangle)   X: build / delete   Right click: remove   Right drag: orbit   Wheel: zoom   R: rotate   T: tilt   Ctrl+Z: undo"
+	help.text = "Left click: place, or in Delete mode remove (drag for a rectangle)   X: build / delete   Right click: remove   Right drag: orbit   Wheel: zoom   R: spin   T: tip towards you   G: roll   Shift: other way   Q: copy piece under mouse   Ctrl+Z: undo"
 	help.add_theme_font_size_override(&"font_size", 13)
 	help.modulate = Color(1, 1, 1, 0.75)
 	box.add_child(help)
